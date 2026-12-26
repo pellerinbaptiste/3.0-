@@ -38,8 +38,8 @@ const ajoute = (id, chapitres) => MATIERES.find(m => m.id === id).chapitres.push
 const POSTITS = [
   { id: 'post_macro1', m: 'macroeconomie', txt: 'Envoyer le dossier 1 à Claude.' }
 ];
-// Période d'examens de L1 LSO, d'après le calendrier pédagogique 2026-2027.
-const EXAMENS = { debut: '2027-01-04', fin: '2027-01-16' };
+// Partiels : la semaine qui suit celle du 4 janvier, selon l'élève.
+const EXAMENS = { debut: '2027-01-11', fin: '2027-01-16' };
 
 // Chapitres qui sont des exercices corrigés : affichés dans Exercices et non dans Cours.
 const EXERCICES = { comptabilite: ['cas'], 'excel-vba': ['tp'], macroeconomie: ['td3', 'dauphinois'] };

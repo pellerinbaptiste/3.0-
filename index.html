@@ -5,18 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Funnel+Display:wght@600;700&display=swap">
 <link rel="stylesheet" href="style.css"></head><body>
-<header><nav aria-label="Principal"><a href="#accueil">Accueil</a><a href="#reviser">Réviser</a><a href="#planning">Planning</a></nav></header>
+<header><nav aria-label="Principal"><a href="#accueil">Accueil</a><a href="#reviser">Réviser</a><a href="#planning">Planning</a><a href="#recherche" aria-label="Rechercher"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5"/></svg></a></nav></header>
 <main>
 <p id="etat" role="status">Chargement de tes données…</p>
 
 <section id="accueil">
   <div class="haut"><h1>Révisions LSO semestre&nbsp;1</h1><div id="compte"><b id="jours"></b><p id="rebours"></p><div id="frise" aria-hidden="true"></div></div></div>
   <div id="shelf" role="navigation" aria-label="Matières"></div>
-  <div><div class="tete"><h2>Pense-bêtes</h2><button class="alt" data-post>Ajouter un post-it</button></div><div class="posts" id="posts"></div></div>
   <div class="two">
+    <div class="pan"><h2>Programme du jour</h2><div id="auj"></div></div>
     <div class="pan"><h2>Prochaines échéances</h2><ul id="next"></ul></div>
-    <div class="pan"><h2>À revoir aujourd'hui</h2><p id="due"></p><button id="go">Commencer</button></div>
+    <div class="pan"><h2>À revoir aujourd'hui</h2><p id="due"></p><button id="go">Commencer</button><div id="errs"><p id="errt"></p><button class="alt" id="errgo">Reprendre mes erreurs</button></div></div>
   </div>
+  <div><div class="tete"><h2>Pense-bêtes</h2><button class="alt" data-post>Ajouter un post-it</button></div><div class="posts" id="posts"></div></div>
 </section>
 
 <section id="matiere" hidden>
@@ -76,14 +77,25 @@
 
 <section id="reviser" hidden>
   <h1>Réviser</h1>
-  <div class="two"><label>Matière<select id="rm"></select></label><label>Chapitre<select id="rch"></select></label><label>Mode<select id="rmode"><option value="due">Cartes à revoir aujourd'hui</option><option value="all">Toutes les cartes</option><option value="qcm">QCM</option></select></label></div>
+  <div class="two"><label>Matière<select id="rm"></select></label><label>Chapitre<select id="rch"></select></label><label>Mode<select id="rmode"><option value="due">Cartes à revoir aujourd'hui</option><option value="all">Toutes les cartes</option><option value="qcm">QCM</option><option value="err">Mes erreurs</option></select></label></div>
   <p id="prog" role="status"></p>
   <div id="card"></div>
   <div class="row" id="acts"></div>
 </section>
 
+<section id="veille" hidden><div class="lhaut"><a id="vretour" class="hp" href="#"></a><h1 id="vtitre"></h1><p id="vnote"></p><div class="row hp"><button id="vprint">Imprimer</button><small>Tient sur une page A4. Si rien ne s'ouvre, passe par le menu Imprimer de ton navigateur.</small></div></div><div id="vblocs"></div></section>
+
+<section id="recherche" hidden>
+  <h1>Rechercher</h1>
+  <div class="two"><label>Mot, auteur, notion ou arrêt<input id="rq" type="search" autocomplete="off"></label><label>Matière<select id="rqm"></select></label></div>
+  <p id="rqn" role="status"></p><ul id="rql" class="trouve"></ul>
+</section>
+
 <section id="planning" hidden>
   <h1>Planning</h1>
+  <div class="pan" id="prgm"><div class="tete"><h2>Ton programme jusqu'aux partiels</h2><button class="alt" id="precalc">Recalculer</button></div>
+    <form class="reg" id="pcfg"><label>Temps par jour<select id="ph"><option value="1">1 heure</option><option value="2">2 heures</option><option value="3" selected>3 heures</option><option value="4">4 heures</option><option value="5">5 heures</option><option value="6">6 heures</option><option value="7">7 heures</option><option value="8">8 heures</option></select></label><label>Jour de repos<select id="prepos"><option value="">Aucun</option><option value="1">Lundi</option><option value="2">Mardi</option><option value="3">Mercredi</option><option value="4">Jeudi</option><option value="5">Vendredi</option><option value="6">Samedi</option><option value="0">Dimanche</option></select></label><button id="pcree">Créer mon programme</button></form>
+    <p id="pinfo"></p><div id="pjour"></div><details id="psuite"><summary>Les jours suivants</summary><ol id="pjours"></ol></details></div>
   <div class="two">
     <form class="pan" id="fplan"><h2>Ajouter une échéance</h2>
       <label>Type<select id="pt"><option>Partiel</option><option>Contrôle</option><option>Devoir à rendre</option><option>Révision</option></select></label>
@@ -98,9 +110,10 @@
 <div id="toast" role="status" hidden><span id="tmsg"></span><button class="mini" id="undo">Annuler</button></div>
 <script src="cours.js"></script>
 <script src="cours/culture-economique.js" onerror="this.remove()"></script><script src="cours/droit.js" onerror="this.remove()"></script><script src="cours/gestion.js" onerror="this.remove()"></script>
-<script src="cours/comptabilite.js"></script><script src="cours/enjeux-ethiques.js"></script><script src="cours/excel-vba.js"></script><script src="cours/macroeconomie.js"></script><script src="cours/maths.js"></script><script src="cours/microeconomie.js"></script><script src="cours/sociologie.js"></script><script src="cours/enjeux-ecologiques.js"></script><script src="cours/anglais.js"></script>
+<script src="cours/comptabilite.js"></script><script src="cours/enjeux-ethiques.js"></script><script src="cours/excel-vba.js"></script><script src="cours/macroeconomie.js"></script><script src="cours/maths.js"></script><script src="cours/microeconomie.js"></script><script src="cours/sociologie.js"></script><script src="cours/enjeux-ecologiques.js"></script><script src="cours/anglais.js"></script><script src="cours/annales.js"></script>
 <script src="fichiers.js" onerror="this.remove()"></script>
-<script src="ateliers.js"></script><script src="jeux.js"></script>
+<script src="veille.js" onerror="this.remove()"></script>
+<script src="ateliers.js"></script><script src="schemas.js"></script><script src="jeux.js"></script>
 <script src="motifs.js"></script>
 <script src="app.js"></script>
 </body></html>

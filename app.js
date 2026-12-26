@@ -84,8 +84,19 @@ function qcm(m, ch) {
     const o = [...new Set(cards(c.m).map(x => x.r))].filter(r => r !== c.r);
     return o.length < 3 ? null : { m: c.m, q: c.q, bon: c.r, choix: mix([c.r, ...mix(o).slice(0, 3)]) };
   }).filter(Boolean);
-  return mix([...mix(own).slice(0, 20), ...made]).slice(0, 20).map(({ m, src: q, ...k }) => q ? { m, q: q.q, bon: q.choix[q.bonne], choix: mix(q.choix), expl: q.expl } : { m, ...k });
+  return mix([...mix(own).slice(0, 20), ...made]).slice(0, 20).map(({ m, src: q, ...k }) => q ? pose(m, q) : { m, ...k });
 }
+
+/* ---------- Carnet d'erreurs : une question ratée revient jusqu'à deux réussites, à un jour d'écart ---------- */
+const pose = (m, q) => ({ m, h: code(m, q), q: q.q, bon: q.choix[q.bonne], choix: mix(q.choix), expl: q.expl });
+const code = (m, q) => { let h = 5381; for (const c of m + q.q + q.choix[q.bonne]) h = (h * 33 ^ c.charCodeAt(0)) >>> 0; return 'e_' + h.toString(36); };
+const QUESTIONS = new Map(MATIERES.flatMap(m => m.chapitres.flatMap(c => c.qcm.map(q => [code(m.id, q), { m: m.id, c: c.id, q }]))));
+function retient(h, m, juste) {
+  const e = D[h]; if (!h || !ready) return;
+  if (!juste) put(h, { k: 'err', m, n: (e?.n || 0) + 1, ok: 0, due: day() });
+  else if (e && e.due <= day()) put(h, e.ok ? null : { ...e, ok: 1, due: day(1) });
+}
+const erreurs = (m, ch) => rows('err').filter(e => QUESTIONS.has(e.id) && (!m || e.m === m) && (!ch || QUESTIONS.get(e.id).c === ch));
 
 /* ---------- Post-it ---------- */
 const posts = () => [...POSTITS.filter(p => !D[p.id]), ...rows('post').filter(p => !p.off)].sort((a, b) => (a.t || 0) - (b.t || 0));
@@ -96,19 +107,19 @@ function drawPosts(box, m) {
   const l = ready ? posts().filter(p => !m || p.m === m) : [], key = l.map(p => p.id).join();
   if (box.dataset.key !== key) {
     box.dataset.key = key;
-    box.innerHTML = l.map(p => `<div class="post" data-id="${esc(p.id)}"><textarea rows="3" aria-label="Post-it" placeholder="Écris ton pense-bête"></textarea><div class="row"><select aria-label="Matière du post-it"><option value="">Général</option>${opts}</select><button class="mini" data-off>Retirer</button></div></div>`).join('');
+    box.innerHTML = l.map(p => `<div class="post" data-id="${esc(p.id)}"><select aria-label="Matière du post-it"><option value="">Général</option>${opts}</select><textarea rows="2" aria-label="Post-it" placeholder="Écris ton pense-bête"></textarea><button class="mini" data-off>Retirer</button></div>`).join('');
   }
   l.forEach((p, i) => {
     const t = box.children[i].querySelector('textarea'), s = box.children[i].querySelector('select');
     if (t !== document.activeElement) t.value = typing.get(p.id)?.txt ?? p.txt;
-    s.value = p.m || '';
+    s.value = p.m || ''; box.children[i].style.setProperty('--c', M[p.m]?.c || 'light-dark(#0e1116,#9aa3b2)');
   });
 }
 document.querySelectorAll('.posts').forEach(box => {
   const id = e => e.target.closest('.post').dataset.id;
   box.oninput = e => { if (e.target.tagName !== 'TEXTAREA') return; const k = id(e); clearTimeout(typing.get(k)?.t); typing.set(k, { txt: e.target.value, t: setTimeout(savePost, 800, k) }); };
   box.addEventListener('focusout', e => { if (e.target.tagName === 'TEXTAREA') savePost(id(e)); });
-  box.onchange = e => { if (e.target.tagName !== 'SELECT') return; const k = id(e); savePost(k); const p = posts().find(x => x.id === k); put(k, { k: 'post', m: e.target.value, txt: p.txt, t: p.t || 0 }); };
+  box.onchange = e => { if (e.target.tagName !== 'SELECT') return; const k = id(e), m = e.target.value; savePost(k); const p = posts().find(x => x.id === k); put(k, { k: 'post', m, txt: p.txt, t: p.t || 0 }); };
   box.onclick = e => {
     if (!('off' in e.target.dataset)) return;
     const k = id(e); savePost(k); const old = D[k] || null;
@@ -169,16 +180,18 @@ function anime(change) { // passage fluide d'une page à l'autre, quand le navig
 let cur = null, tab = 'cours', cvue = 'fiches', edit = null;
 const part = i => decodeURIComponent(location.hash.slice(1)).split('/')[i];
 const chapitre = () => M[part(0)]?.chapitres.find(c => c.id === part(1));
-const view = () => { const h = part(0); return M[h] ? chapitre() ? 'lecteur' : 'matiere' : ['reviser', 'planning'].includes(h) ? h : 'accueil'; };
+const view = () => { const h = part(0); return M[h] ? part(1) === 'veille' && fv(h) ? 'veille' : chapitre() ? 'lecteur' : 'matiere' : ['reviser', 'planning', 'recherche'].includes(h) ? h : 'accueil'; };
 function route(first) {
   const lu0 = lu;
   const v = view(), h = part(0);
   if (cur !== (M[h] ? h : null)) { flushNote(); savePosts(); if (!first) stopEdit(); }
   if (cur !== (M[h] ? h : null)) quitteJeu();
   cur = M[h] ? h : null;
-  for (const s of ['accueil', 'matiere', 'lecteur', 'reviser', 'planning']) $(s).hidden = s !== v;
+  for (const s of ['accueil', 'matiere', 'lecteur', 'reviser', 'planning', 'recherche', 'veille']) $(s).hidden = s !== v;
   document.querySelectorAll('header a').forEach(a => a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (v === 'reviser' && !S) begin(); else draw();
+  if (v === 'recherche') $('rq').focus();
+  if (attend && v === 'matiere') { const a = attend; attend = null; ouvreAtelier(cur, a); return; }
   if (first !== true) { if (v === 'lecteur' && lu0 === cur + '/' + part(1) && scrollY > 200) $('lgrille').scrollIntoView({ block: 'start', behavior: 'instant' }); else scrollTo(0, 0); }
 }
 
@@ -196,11 +209,12 @@ function draw() {
     }
     for (const a of $('shelf').children) { const m = M[a.dataset.m], d = ready ? dues(m.id).length : 0, c = fiches(m).length, na = annales(m).length, t = !c && na ? pl(na, 'annale') : c ? `${d ? `<span class="n">${d} à revoir</span>` : ''}<span><i>${pl(c, 'chapitre')}, </i>${pl(cards(m.id).length, 'carte')}</span>` : 'Pas encore de cours'; if (a.dataset.t !== t) { a.dataset.t = t; a.lastChild.innerHTML = t; } }
     const j0 = inDays(EXAMENS.debut), j1 = inDays(EXAMENS.fin); $('compte').hidden = j1 < 0;
-    $('jours').textContent = Math.max(0, j0 > 0 ? j0 : j1); $('rebours').innerHTML = (j0 > 0 ? `jour${j0 > 1 ? 's' : ''} avant la période de partiels` : 'jours avant la fin des partiels') + `<br>du ${long(EXAMENS.debut).replace(/ \S+$/, '')} au ${long(EXAMENS.fin)}`;
+    $('jours').textContent = Math.max(0, j0 > 0 ? j0 : j1); $('rebours').innerHTML = (j0 > 0 ? `jour${j0 > 1 ? 's' : ''} avant les partiels` : 'jours avant la fin des partiels') + `<br>du ${long(EXAMENS.debut).replace(/ \S+$/, '')} au ${long(EXAMENS.fin)}`;
     if ($('frise').childElementCount !== Math.min(42, j1 + 1)) $('frise').innerHTML = Array.from({ length: Math.max(0, Math.min(42, j1 + 1)) }, (_, i) => { const w = new Date(); w.setDate(w.getDate() + i); return `<i style="--i:${i}" class="${w.getDay() === 0 ? 'w' : i >= j0 ? 'x' : ''}"></i>`; }).join('');
-    $('next').innerHTML = next.filter(e => !e.ok).slice(0, 4).map(e => `<li style="--c:${M[e.m]?.c}"><span class="dot"></span><div>${esc(e.t)} : ${esc(M[e.m]?.nom)}<small>${esc(long(e.d))}</small></div><span class="j">${when(e.d)}</span></li>`).join('') || `<li><div>Période d'examens : du ${long(EXAMENS.debut)} au ${long(EXAMENS.fin)}, d'après le calendrier de Dauphine. <a href="#planning">Ajoute tes dates exactes</a>.</div></li>`;
+    $('next').innerHTML = next.filter(e => !e.ok).slice(0, 4).map(e => `<li style="--c:${M[e.m]?.c}"><span class="dot"></span><div>${esc(e.t)} : ${esc(M[e.m]?.nom)}<small>${esc(long(e.d))}</small></div><span class="j">${when(e.d)}</span></li>`).join('') || `<li><div>Partiels : du ${long(EXAMENS.debut)} au ${long(EXAMENS.fin)}. <a href="#planning">Ajoute tes dates exactes</a>.</div></li>`;
     $('due').textContent = n ? pl(n, 'carte') + ' à revoir, toutes matières confondues.' : cards().length ? 'Tout est à jour pour aujourd\'hui.' : 'Pas encore de cartes. Ouvre une matière pour en créer.';
-    $('go').hidden = !n;
+    $('go').hidden = !n; const ne = ready ? erreurs().filter(e => e.due <= day()).length : 0; $('errs').hidden = !ne; $('errt').textContent = pl(ne, 'question') + ` ratée${ne > 1 ? 's' : ''} à reprendre.`;
+    dessineJour($('auj'), true);
   }
   if (v === 'matiere') {
     const m = M[cur], cs = cards(cur), nq = m.chapitres.reduce((n, c) => n + c.qcm.length, 0), ex = next.find(e => e.m === cur && !e.ok && e.t !== 'Révision');
@@ -217,7 +231,10 @@ function draw() {
     if (document.activeElement !== $('note') && !noteT) $('note').value = D['note_' + cur]?.txt || '';
   }
   if (v === 'lecteur') lire();
+  if (v === 'veille') dessineVeille();
+  if (v === 'recherche') cherche();
   if (v === 'planning') {
+    dessineProgramme();
     $('plan').innerHTML = next.map(planRow).join('') || '<li><div>Rien de prévu. Commence par la date de ton premier partiel.</div></li>';
     const o = plan.filter(e => e.d < day()).reverse(); $('olds').hidden = !o.length; $('old').innerHTML = o.map(planRow).join('');
   }
@@ -247,7 +264,7 @@ function dessineParties(m) {
   if (tab === 'cours') {
     const F = fiches(m), L = (LIENS[m.id] || []).filter(f => f[0] === 'cours'), P = m.pages.filter(p => !PAGE_EXO.test(p[0]));
     $('flcours').innerHTML = lignesAjout('cours') + P.map(([t, u]) => ligne(t, u, 'Page Claude')).join('') + L.map(f => ligne(f[1], lien(f[2]), TYPES[f[3]] || '')).join('') || `<li><div>Aucun fichier de cours ici. <button class="mini" data-va="ajouter">Ajouter un fichier</button></div></li>`;
-    $('chaps').innerHTML = F.map((c, i) => { const n = Math.max(1, sections(m.id, c)), o = Math.min(n, appris(m.id, c.id).length), [, a, b] = c.titre.match(/^((?:Chapitre|Thème|Dossier|Cours|Méthode) [\d]+(?: bis)?) : (.*)$/) || [, '', c.titre];
+    $('chaps').innerHTML = (fv(m.id) ? `<a class="veille" href="#${m.id}/veille"><b>Fiche de la veille</b><span>L'essentiel sur une page, à imprimer</span></a>` : '') + F.map((c, i) => { const n = Math.max(1, sections(m.id, c)), o = Math.min(n, appris(m.id, c.id).length), [, a, b] = c.titre.match(/^((?:Chapitre|Thème|Dossier|Cours|Méthode) [\d]+(?: bis)?) : (.*)$/) || [, '', c.titre];
       return `<a class="chap hue${i % 6}" href="#${m.id}/${encodeURIComponent(c.id)}"><span class="num">${i + 1}</span><span class="ct">${a ? `<small>${esc(a)}</small>` : ''}<b>${esc(b[0].toUpperCase() + b.slice(1))}</b><small>${pl(n, 'section')}${c.cartes.length ? ', ' + pl(c.cartes.length, 'carte') : ''}</small></span><span class="jauge" role="img" aria-label="${o} sur ${n} apprises"><i style="width:${o / n * 100}%"></i></span></a>`; }).join('') || `<div class="pan"><h2>Pas encore de cours ici</h2><p>Ajoute tes PDF ou tes photos de notes. Claude en fera des fiches comme dans les autres matières.</p><button data-va="ajouter">Ajouter mon cours</button></div>`;
     $('cgrille').dataset.vue = cvue; $('cvue').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.cv === cvue));
   }
@@ -259,7 +276,7 @@ function dessineParties(m) {
   if (tab === 'annales') {
     const A = annales(m), bloc = (g, t) => { const l = A.filter(f => f[2] === g); return l.length ? `<div class="pan esp"><h2>${t}</h2><ul class="ann">${l.map(([, n, , s, c]) => `<li><div><b>${esc(n)}</b>${c?.startsWith('#') ? '<small>Corrigé rédigé par Claude, non officiel</small>' : !c ? '<small>Pas de corrigé</small>' : ''}</div><span class="liens">${s ? `<a href="${lien(s)}"${ext(s)}>Sujet</a>` : ''}${c ? `<a class="cor" href="${lien(c)}"${ext(c)}>${s || c.startsWith('#') ? 'Corrigé' : 'Sujet et corrigé'}</a>` : ''}</span></li>`).join('')}</ul></div>` : ''; };
     const mien = lignesAjout('annale');
-    $('annales').innerHTML = (NOTES_ANNALES[m.id] ? `<p>${NOTES_ANNALES[m.id]}</p>` : '') + bloc('CC', 'Contrôles continus') + bloc('Partiel', 'Partiels') + (mien ? `<div class="pan esp"><h2>Ajoutées par toi</h2><ul class="fich">${mien}</ul></div>` : '') || `<div class="pan"><h2>Pas encore d'annales</h2><p>Si tu en trouves, ajoute-les : Claude pourra rédiger un corrigé.</p><button data-va="ajouter">Ajouter une annale</button></div>`;
+    $('annales').innerHTML = (m.chapitres.some(c => c.qcm.length) || cards(m.id).length > 9 ? '<div class="row esp"><button data-exam>Lancer un examen blanc</button></div>' : '') + (NOTES_ANNALES[m.id] ? `<p>${NOTES_ANNALES[m.id]}</p>` : '') + bloc('CC', 'Contrôles continus') + bloc('Partiel', 'Partiels') + (mien ? `<div class="pan esp"><h2>Ajoutées par toi</h2><ul class="fich">${mien}</ul></div>` : '') || `<div class="pan"><h2>Pas encore d'annales</h2><p>Si tu en trouves, ajoute-les : Claude pourra rédiger un corrigé.</p><button data-va="ajouter">Ajouter une annale</button></div>`;
   }
   if (tab === 'ajouter') {
     $('flajout').innerHTML = ajouts().map(f => ligne(f.nom, adresse(f), `${{ cours: 'Cours', exo: 'Exercices', annale: 'Annales' }[f.c] || ''}, ${f.fait ? 'intégré au site' : 'en attente'}${f.mot ? '. ' + esc(f.mot) : ''}`, `<button class="mini" data-supf="${esc(f.id)}">Supprimer</button>`)).join('') || '<li><div>Rien pour l\'instant.</div></li>';
@@ -272,10 +289,11 @@ $('cvue').onclick = e => { const b = e.target.closest('[data-cv]'); if (b) { cvu
 $('dcartes').addEventListener('toggle', () => draw());
 
 /* ---------- Exercices interactifs ---------- */
-const NOMS = { qcm: 'QCM', vf: 'Contre la montre', paires: 'À relier', calcul: 'Calcul', tri: 'À classer', ordre: 'À ordonner', saisie: 'À écrire', cartes: 'Cartes' };
+const NOMS = { qcm: 'QCM', vf: 'Contre la montre', paires: 'À relier', calcul: 'Calcul', tri: 'À classer', ordre: 'À ordonner', saisie: 'À écrire', cartes: 'Cartes', schema: 'Schéma', dictee: 'À l\'oral', examen: 'Chronométré' };
 function listeAteliers(m) {
   const q = m.chapitres.flatMap(c => c.qcm), cs = cards(m.id), l = [];
   if (q.length || cs.length > 3) l.push({ id: 'qcm', t: 'qcm', titre: 'QCM mélangé', desc: q.length ? q.length > 20 ? `20 questions tirées parmi ${q.length}, tous chapitres confondus.` : `${pl(q.length, 'question')}, tous chapitres confondus.` : '20 questions tirées de tes cartes.' });
+  if (q.length || cs.length > 9) { const f = format(m); l.push({ id: 'examen', t: 'examen', titre: 'Examen blanc', desc: `${f.n} questions, ${f.min} minutes, une note sur 20.`, f }); }
   (ATELIERS[m.id] || []).forEach((a, i) => l.push({ id: 'a' + i, ...a }));
   if (q.length > 5) l.push({ id: 'vf', t: 'vf', titre: 'Vrai ou faux éclair', desc: 'Une minute, un maximum de bonnes réponses.' });
   if (new Set(cs.filter(c => c.r.length <= 70 && c.q.length <= 110).map(c => c.r)).size > 9) l.push({ id: 'paires', t: 'paires', titre: 'Relie question et réponse', desc: 'Cinq cartes de la matière à remettre ensemble.' });
@@ -283,14 +301,26 @@ function listeAteliers(m) {
   return l;
 }
 function quitteJeu() { JEU.ferme(); $('jeu').hidden = true; $('jeu').innerHTML = ''; $('exliste').hidden = false; }
-$('ateliers').onclick = e => {
-  const b = e.target.closest('[data-at]'); if (!b) return; const m = M[cur], a = listeAteliers(m).find(x => x.id === b.dataset.at);
+function format(m) { const f = FORMATS[m.id] || FORMATS.autre, n = Math.min(f.n, tirage(m, f.n).length); return { ...f, n, min: Math.max(5, Math.round(f.min * n / f.n)) }; }
+function tirage(m, n) { // questions rédigées et calculs d'abord, puis questions tirées des cartes
+  const gen = (ATELIERS[m.id] || []).filter(a => a.gen), l = [], vus = new Set();
+  if (gen.length) for (let i = 0; i < 60 && l.length < n * .4; i++) { const x = gen[i % gen.length].gen(), k = x.q + (x.code || ''); if (!vus.has(k)) { vus.add(k); l.push({ m: m.id, num: true, ...x }); } }
+  l.push(...mix(m.chapitres.flatMap(c => c.qcm)).slice(0, n - l.length).map(q => pose(m.id, q)));
+  const cs = cards(m.id); for (const c of mix(cs)) { if (l.length >= n) break; const o = [...new Set(cs.map(x => x.r))].filter(r => r !== c.r); if (o.length > 2) l.push({ m: m.id, q: c.q, bon: c.r, choix: mix([c.r, ...mix(o).slice(0, 3)]), expl: '' }); }
+  return mix(l);
+}
+let attend = null; // atelier à ouvrir en arrivant sur la matière
+function versAtelier(m, id) { tab = 'exos'; if (view() === 'matiere' && cur === m) { draw(); ouvreAtelier(m, id); } else { attend = id; location.hash = m; } }
+$('ateliers').onclick = e => { const b = e.target.closest('[data-at]'); if (b) ouvreAtelier(cur, b.dataset.at); };
+$('annales').onclick = e => { if ('exam' in e.target.dataset) versAtelier(cur, 'examen'); };
+function ouvreAtelier(id, quoi) {
+  const m = M[id], a = listeAteliers(m).find(x => x.id === quoi); if (!a) return;
   if (a.t === 'qcm') return start(cur, 'qcm'); if (a.t === 'cartes') return start(cur, dues(cur).length ? 'due' : 'all');
   $('exliste').hidden = true; $('jeu').hidden = false;
-  JEU.ouvre($('jeu'), a, { cartes: cards(cur), qcm: m.chapitres.flatMap(c => c.qcm), quitte() { quitteJeu(); $('ateliers').querySelector(`[data-at="${a.id}"]`)?.focus(); },
+  JEU.ouvre($('jeu'), a, { cartes: cards(cur), qcm: m.chapitres.flatMap(c => c.qcm), tirage: () => tirage(m, a.f.n), retient: (q, juste) => retient(q.h, q.m, juste), notes: () => rows('exam').filter(x => x.m === m.id).sort((x, y) => y.t - x.t), note: note => put('x_' + uid(), { k: 'exam', m: m.id, note, t: Date.now() }), quitte() { quitteJeu(); $('ateliers').querySelector(`[data-at="${a.id}"]`)?.focus(); },
     fini(g, n) { if (a.t === 'vf' && n < 5) return; const k = 'j_' + m.id + '_' + a.id, p = Math.round(g / n * 100); if (p > (D[k]?.best ?? -1)) put(k, { k: 'jeu', best: p }); } });
-  $('jeu').scrollIntoView({ block: 'center' });
-};
+  $('jeu').scrollIntoView({ block: 'start', behavior: 'instant' });
+}
 
 /* ---------- Lecture d'un chapitre, section par section ---------- */
 let lu = '', secs = [], trous = false;
@@ -354,7 +384,7 @@ $('lcorps').addEventListener('click', e => {
   else if (d.ch) start(cur, d.mode, d.ch);
   else if (d.oubli) put(id, { k: 'sec', ok: ok.filter(x => x !== secs[d.oubli].k) });
   else if (d.su) { const i = +d.su, s = secs[i], deja = ok.includes(s.k); if (!deja && ready) put(id, { k: 'sec', ok: [...ok, s.k] }); if (i < secs.length - 1) va(`${lu}/${i + 2}`); else if (deja) va(`${lu}/1`); else toast('Chapitre parcouru jusqu\'au bout.'); }
-  else if (d.r) { const v = b.closest('.vq'), q = secs[v.dataset.s].q[v.dataset.q], juste = +d.r === q.bonne; v.querySelectorAll('[data-r]').forEach(x => { x.disabled = true; if (+x.dataset.r === q.bonne) x.classList.add('ok'); else if (x === b) x.classList.add('ko'); }); v.querySelector('[role=status]').innerHTML = `<p class="${juste ? 'juste' : 'faux'}"><b>${juste ? 'Juste.' : 'Raté.'}</b> ${esc(q.expl)}</p>`; }
+  else if (d.r) { const v = b.closest('.vq'), q = secs[v.dataset.s].q[v.dataset.q], juste = +d.r === q.bonne; retient(code(cur, q), cur, juste); v.querySelectorAll('[data-r]').forEach(x => { x.disabled = true; if (+x.dataset.r === q.bonne) x.classList.add('ok'); else if (x === b) x.classList.add('ko'); }); v.querySelector('[role=status]').innerHTML = `<p class="${juste ? 'juste' : 'faux'}"><b>${juste ? 'Juste.' : 'Raté.'}</b> ${esc(q.expl)}</p>`; }
 });
 
 /* ---------- Ajout de fichiers ---------- */
@@ -390,7 +420,7 @@ let S = null; // { mode, list, i, open, pick, good }
 function begin() {
   if (!ready) return;
   const m = $('rm').value, ch = $('rch').value, mode = $('rmode').value, src = mode === 'due' ? dues(m) : cards(m);
-  S = { mode, i: 0, good: 0, open: false, pick: null, list: mode === 'qcm' ? qcm(m, ch) : mix(src.filter(c => !ch || c.ci === ch)).map(c => c.id) };
+  S = { mode, i: 0, good: 0, open: false, pick: null, list: mode === 'err' ? mix(erreurs(m, ch).filter(e => e.due <= day())).slice(0, 20).map(e => pose(e.m, QUESTIONS.get(e.id).q)) : mode === 'qcm' ? qcm(m, ch) : mix(src.filter(c => !ch || c.ci === ch)).map(c => c.id) };
   draw();
 }
 function show() {
@@ -399,6 +429,12 @@ function show() {
   const n = S.list.length, k = [S.mode, S.i, S.open].join();
   C.classList.remove('neuf'); if (C.dataset.k !== k) { C.dataset.k = k; void C.offsetWidth; C.classList.add('neuf'); }
   C.style.setProperty('--c', M[$('rm').value]?.c || 'var(--act)');
+  const quiz = S.mode === 'qcm' || S.mode === 'err';
+  if (S.i >= n && S.mode === 'err') {
+    $('prog').textContent = ''; const r = erreurs($('rm').value, $('rch').value), t = r.filter(e => e.due <= day()).length, p = r.length - t;
+    C.innerHTML = `<p class="q">${n ? `${S.good} sur ${n}` : 'Aucune erreur à reprendre aujourd\'hui'}</p><p>${[t ? pl(t, 'question') + ' à refaire tout de suite.' : '', p ? `${pl(p, 'question')} ${p > 1 ? 'reviendront' : 'reviendra'} demain. Réussis encore pour ${p > 1 ? 'les' : 'la'} sortir du carnet.` : ''].filter(Boolean).join(' ') || 'Les questions de QCM que tu rates arrivent ici toutes seules.'}</p>`;
+    a.innerHTML = t ? '<button data-a="again">Reprendre</button>' : ''; return;
+  }
   if (S.i >= n) {
     $('prog').textContent = '';
     const has = cards($('rm').value).filter(c => !$('rch').value || c.ci === $('rch').value).length;
@@ -406,8 +442,8 @@ function show() {
       (n ? '' : `<p>${S.mode === 'qcm' ? 'Il faut au moins 4 cartes avec des réponses différentes dans une même matière.' : has ? 'Tu peux quand même revoir toutes les cartes.' : 'Ouvre une matière depuis l\'accueil, puis l\'onglet Exercices.'}</p>`);
     a.innerHTML = n ? '<button data-a="again">Recommencer</button>' : has && S.mode === 'due' ? '<button data-a="all">Revoir toutes les cartes</button>' : ''; return;
   }
-  $('prog').textContent = `${S.mode === 'qcm' ? 'Question' : 'Carte'} ${S.i + 1} sur ${n}`;
-  if (S.mode === 'qcm') {
+  $('prog').textContent = `${quiz ? 'Question' : 'Carte'} ${S.i + 1} sur ${n}`;
+  if (quiz) {
     const q = S.list[S.i], p = S.pick !== null; C.style.setProperty('--c', M[q.m].c);
     C.innerHTML = `<small>${esc(M[q.m].nom)}</small><p class="q">${esc(q.q)}</p><div class="ch">${q.choix.map((c, i) => `<button data-c="${i}" ${p ? 'disabled' : ''} class="${p ? c === q.bon ? 'ok' : i === S.pick ? 'ko' : '' : ''}">${esc(c)}</button>`).join('')}</div>${p ? `<p role="status"><b>${q.choix[S.pick] === q.bon ? 'Bonne réponse.' : 'Raté. La bonne réponse est encadrée en vert.'}</b> ${esc(q.expl)}</p>` : ''}`;
     a.innerHTML = p ? '<button data-a="next">Suivante</button>' : ''; return;
@@ -438,11 +474,12 @@ function act(a) {
 function chapters() { const l = (M[$('rm').value]?.chapitres || []).filter(c => c.cartes.length || c.qcm.length); $('rch').innerHTML = '<option value="">Tous les chapitres</option>' + l.map(c => `<option value="${esc(c.id)}">${esc(c.titre)}</option>`).join(''); $('rch').disabled = !l.length; }
 function start(m, mode, ch = '') { $('rm').value = m; chapters(); $('rch').value = ch; $('rmode').value = mode; S = null; if (view() === 'reviser') begin(); else location.hash = 'reviser'; }
 $('go').onclick = () => start('', 'due');
+$('errgo').onclick = () => start('', 'err');
 $('mcartes').onclick = () => start(cur, dues(cur).length ? 'due' : 'all');
 $('mqcm').onclick = () => start(cur, 'qcm');
 $('rm').onchange = () => { chapters(); begin(); }; $('rch').onchange = $('rmode').onchange = begin;
 $('acts').onclick = e => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a); };
-$('card').onclick = e => { const b = e.target.closest('[data-c]'); if (!b || S.pick !== null) return; S.pick = +b.dataset.c; const q = S.list[S.i]; if (q.choix[S.pick] === q.bon) S.good++; show(); $('acts').firstElementChild.focus(); };
+$('card').onclick = e => { const b = e.target.closest('[data-c]'); if (!b || !S || S.pick !== null) return; S.pick = +b.dataset.c; const q = S.list[S.i]; const juste = q.choix[S.pick] === q.bon; if (juste) S.good++; retient(q.h, q.m, juste); show(); $('acts').firstElementChild.focus(); };
 $('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { flushNote(); quitteJeu(); tab = b.dataset.tab; draw(); $('tabs').querySelector('[aria-pressed=true]').focus(); } };
 function stopEdit() { edit = null; $('fcarte').reset(); $('ftitre').textContent = 'Ajouter une carte'; $('cancel').hidden = true; }
 $('cancel').onclick = stopEdit;
@@ -472,15 +509,123 @@ $('fplan').onsubmit = e => { e.preventDefault(); if (!ready) return; put(uid(), 
 $('planning').addEventListener('click', e => { const d = e.target.dataset; if (d.del) remove(d.del, 'Échéance supprimée.'); });
 $('planning').addEventListener('change', e => { const id = e.target.dataset.ok; if (id && D[id]) put(id, { ...D[id], ok: e.target.checked }); });
 addEventListener('keydown', e => {
-  if (view() !== 'reviser' || !S || S.i >= S.list.length || S.mode === 'qcm' || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey) return;
+  if (view() !== 'reviser' || !S || S.i >= S.list.length || S.mode === 'qcm' || S.mode === 'err' || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey) return;
   if (S.open && '123'.includes(e.key)) act(String(e.key - 1));
 });
 
+/* ---------- Toutes les sections de tous les cours, lues une seule fois ---------- */
+let toutes = null;
+const texte = s => s.replace(/\s+/g, ' ').trim();
+function sommaire() {
+  return toutes ||= MATIERES.flatMap(m => m.chapitres.flatMap(c => prepare(m, c).map((s, i) => { s.d.querySelectorAll('p,li,h4,h5,h6,td,th,div,br').forEach(e => e.after(' ')); const t = texte((s.avant?.textContent || '') + ' ' + [...s.d.childNodes].map(n => n.textContent).join(' ')); return { m: m.id, c, i, k: s.k, titre: s.titre, t, n: norm(t), nt: norm(s.titre + ' ' + c.titre), min: Math.max(5, Math.round(t.split(' ').length / 60)) }; })));
+}
+
+/* ---------- Recherche ---------- */
+function surligne(t, l) { // extrait autour du premier mot trouvé
+  const n = norm(t), p = Math.max(0, Math.min(...l.map(w => n.indexOf(w)).filter(x => x >= 0), n.length)), d = t.length < 190 || p === n.length ? 0 : Math.max(0, t.lastIndexOf(' ', Math.max(0, p - 60)) + 1), s = t.slice(d, d + 190), z = norm(s); let r = '', i = 0;
+  while (i < s.length) { const w = z.length === s.length && l.find(w => z.startsWith(w, i)); if (w) { r += `<mark>${esc(s.slice(i, i + w.length))}</mark>`; i += w.length; } else r += esc(s[i++]); }
+  return (d ? '… ' : '') + r + (d + 190 < t.length ? ' …' : '');
+}
+let vuRq = null;
+function cherche() {
+  const q = $('rq').value.trim(), m = $('rqm').value, l = norm(q).split(/\s+/).filter(Boolean), k = q + '|' + m; if (k === vuRq) return; vuRq = k;
+  if (q.length < 2) { $('rqn').textContent = 'Écris au moins deux lettres. La recherche lit tous les cours, les corrigés et les cartes.'; $('rql').innerHTML = ''; return; }
+  const phrase = norm(q), tous = t => l.every(w => t.includes(w)), R = [];
+  for (const s of sommaire()) if ((!m || s.m === m) && tous(s.nt + ' ' + s.n)) R.push({ p: (norm(s.titre).includes(phrase) ? 9 : 0) + (tous(s.nt) ? 4 : 0) + (s.n.includes(phrase) ? 3 : 0) + (s.c.corrige ? 0 : 1), h: `#${s.m}/${encodeURIComponent(s.c.id)}/${s.i + 1}`, m: s.m, t: s.titre, d: s.c.titre, x: s.t });
+  for (const c of cards(m)) { const t = norm(c.q + ' ' + c.r); if (tous(t)) R.push({ p: t.includes(phrase) ? 2 : 0, h: c.ci ? `#${c.m}/${encodeURIComponent(c.ci)}` : '#' + c.m, m: c.m, t: c.q, d: 'Carte', x: c.r }); }
+  R.sort((a, b) => b.p - a.p); $('rqn').textContent = R.length ? pl(R.length, 'résultat') + (R.length > 40 ? '. Voici les 40 premiers.' : '.') : `Rien pour « ${q} ». Essaie un mot plus court.`;
+  $('rql').innerHTML = R.slice(0, 40).map(r => `<li style="--c:${M[r.m].c}"><span class="dot"></span><div><a href="${r.h}">${surligne(r.t, l)}</a><small>${esc(M[r.m].nom)}, ${esc(r.d)}</small><p>${surligne(r.x, l)}</p></div></li>`).join('');
+}
+let rqT = 0; $('rq').oninput = () => { clearTimeout(rqT); rqT = setTimeout(cherche, 140); }; $('rqm').onchange = cherche;
+
+/* ---------- Fiche de la veille ---------- */
+function fv(m) { return typeof VEILLE === 'undefined' ? null : VEILLE[m]; }
+function dessineVeille() {
+  const f = fv(cur), b = $('vblocs'); $('vretour').href = '#' + cur; $('vretour').textContent = 'Retour à ' + M[cur].nom; $('vtitre').textContent = M[cur].nom + ', la veille'; $('vnote').textContent = f.note || ''; $('vnote').hidden = !f.note;
+  if (b.dataset.m !== cur) { b.dataset.m = cur; b.innerHTML = f.blocs.map(([t, l], i) => `<section class="hue${i % 6}"><h2>${esc(t)}</h2><ul>${l.map(x => `<li><div>${x}</div></li>`).join('')}</ul></section>`).join(''); }
+}
+$('vprint').onclick = () => print();
+
+/* ---------- Programme automatique ---------- */
+const SEANCES = { maths: 6, microeconomie: 5, comptabilite: 4, macroeconomie: 3, 'excel-vba': 3 }; // séances d'exercices de 30 minutes
+const compte = (t, m) => D['fait_' + t + '_' + m]?.n || 0;
+const partiel = m => rows('plan').filter(e => e.m === m && e.t === 'Partiel').map(e => e.d).sort()[0]; // date saisie par l'élève
+const heures = n => { const h = Math.floor(n / 60), r = n % 60; return h ? h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : '') : n + ' min'; };
+const plus = (d, n) => { const x = asDate(d); x.setDate(x.getDate() + n); return [x.getFullYear(), String(x.getMonth() + 1).padStart(2, '0'), String(x.getDate()).padStart(2, '0')].join('-'); };
+const faite = (e, j) => e.t === 'lire' ? appris(e.m, e.c).includes(e.k) : (j?.ok || []).includes(e.t + e.m) || e.t === 'examen' && rows('exam').some(x => x.m === e.m && x.t >= +asDate(j.d));
+const reglage = () => { const c = D.cfg; return c && { h: c.h, repos: c.repos ?? '', sig: [c.h, c.repos, ...MATIERES.map(m => partiel(m.id) || '')].join() }; };
+function calcule(garde, h = D.cfg.h) { // garde : ce qui est déjà fait aujourd'hui. Renvoie un programme par jour, d'ici au dernier partiel
+  const g = reglage(), P = {}, jours = [];
+  for (const m of MATIERES) {
+    const d = partiel(m.id) || EXAMENS.debut; if (d <= day() || !cards(m.id).length && !m.chapitres.length) continue;
+    const l = sommaire().filter(s => s.m === m.id && !s.c.corrige && !estExo(m, s.c) && !appris(m.id, s.c.id).includes(s.k)).map(s => ({ t: 'lire', m: m.id, c: s.c.id, i: s.i, k: s.k, titre: s.titre, min: s.min }));
+    const n = Math.max(0, (SEANCES[m.id] || 0) - compte('exo', m.id)), pas = Math.max(1, Math.floor(l.length / (n + 1)));
+    for (let i = 0; i < n; i++) l.splice(Math.min(l.length, (i + 1) * pas + i), 0, { t: 'exo', m: m.id, titre: 'Exercices interactifs ou une annale', min: 30 });
+    const f = format(m); P[m.id] = { d, l, exa: f.n > 9 && !compte('examen', m.id) && !rows('exam').some(x => x.m === m.id) ? { t: 'examen', m: m.id, titre: 'Examen blanc et correction', min: f.min + 15 } : null, faible: 1 + Math.min(1, erreurs(m.id).length / 10), veille: { t: 'veille', m: m.id, titre: 'Fiche de la veille', min: 15 } };
+  }
+  const fin = Object.values(P).map(p => p.d).sort().pop(); if (!fin) return { jours, besoin: 0, dispo: 0 };
+  const travaille = d => String(asDate(d).getDay()) !== g.repos, reste = m => P[m].l.reduce((n, e) => n + e.min, 0);
+  const besoin = Object.keys(P).reduce((n, m) => n + reste(m) + (P[m].exa?.min || 0) + 15, 0); let dispo = 0;
+  for (let d = day(); d < fin; d = plus(d, 1)) {
+    const l = []; let t = travaille(d) ? h * 60 : 0;
+    if (d === day()) for (const e of garde) { l.push(e); t -= e.min; }
+    const met = e => { l.push(e); t -= e.min; };
+    if (t > 0) dispo += t;
+    for (const m in P) if (plus(d, 1) === P[m].d && !l.some(e => e.t === 'veille' && e.m === m)) met(P[m].veille); // la veille passe avant tout, même un jour de repos
+    if (t >= 15 && !l.some(e => e.t === 'cartes')) met({ t: 'cartes', m: '', titre: 'Cartes du jour et erreurs', min: 15 });
+    const ouvre = Object.keys(P).filter(m => d < P[m].d);
+    for (const m of ouvre.sort((a, b) => P[a].d < P[b].d ? -1 : 1)) { const x = P[m].exa; if (x && plus(d, 6) >= P[m].d && t >= x.min && l.filter(e => e.t === 'examen').length < 2) { met(x); P[m].exa = null; } }
+    const pris = new Set(l.filter(e => e.t === 'lire' || e.t === 'exo').map(e => e.m)), part = Math.max(45, t / Math.max(1, 3 - pris.size));
+    while (t >= 5) {
+      let q = null, s = 0; for (const m of ouvre) { if (!P[m].l.length || pris.has(m) || pris.size >= 3 && ouvre.some(x => pris.has(x) && P[x].l.length)) continue; let j = 0; for (let x = d; x < P[m].d; x = plus(x, 1)) j += travaille(x); const v = reste(m) / Math.max(1, j) * P[m].faible; if (v > s) { s = v; q = m; } }
+      if (!q) q = [...pris].find(m => P[m]?.l.length && P[m].l[0].min <= t); if (!q) break;
+      pris.add(q); let u = 0; while (P[q].l.length && (u === 0 || u + P[q].l[0].min <= part) && P[q].l[0].min <= Math.max(t, 0)) { const e = P[q].l.shift(); u += e.min; met(e); } if (!u) { if ([...pris].length >= ouvre.length || pris.size >= 3) break; }
+    }
+    jours.push({ d, l });
+  }
+  return { jours, besoin, dispo, trop: Object.keys(P).filter(m => P[m].l.length) };
+}
+let memoP = {};
+const programme = () => memoP.ver === ver + day() ? memoP.p : (memoP = { ver: ver + day(), p: calcule(D.jour?.d === day() ? D.jour.l.filter(e => faite(e, D.jour)) : []) }).p;
+function refait() { const j = D.jour?.d === day() ? D.jour : { d: day(), ok: [] }; put('jour', { k: 'jour', d: day(), l: programme().jours[0]?.l || [], ok: j.ok || [], sig: reglage().sig }); }
+let prevu = false;
+const groupes = l => { const g = new Map(); l.forEach(e => g.set(e.m, [...(g.get(e.m) || []), e])); return [...g]; };
+function dessineJour(b, court) {
+  const g = ready && reglage(), j = D.jour;
+  if (!g) { b.innerHTML = court ? `<p>${ready ? 'Dis combien de temps tu as par jour, le site répartit tout jusqu\'aux partiels.' : 'Chargement…'}</p><a class="btn" href="#planning">Créer mon programme</a>` : ''; return; }
+  if (j?.d !== day() || j.sig !== g.sig) { if (!prevu) { prevu = true; b.innerHTML = '<p>Calcul du programme…</p>'; setTimeout(() => { prevu = false; refait(); }); } return; }
+  const L = j.l.filter(e => !e.m || M[e.m]), n = L.filter(e => faite(e, j)).length, m = L.filter(e => !faite(e, j)).reduce((n, e) => n + e.min, 0), l = court ? L.filter(e => !faite(e, j)).slice(0, 4) : L;
+  b.innerHTML = `<p class="fait"><b>${!L.length ? 'Repos aujourd\'hui.' : n === L.length ? 'Tout est fait pour aujourd\'hui.' : court ? `Il reste ${heures(m)}.` : `${esc(long(day()))} : ${n} sur ${L.length}, il reste ${heures(m)}.`}</b></p>${groupes(l).map(([m, x]) => `<div class="grp" style="--c:${M[m]?.c || 'var(--act)'}">${court ? '' : `<h3><span class="dot"></span>${esc(M[m]?.nom || 'Toutes les matières')}<span class="min">${heures(x.reduce((n, e) => n + e.min, 0))}</span></h3>`}<ul class="prog">${x.map(e => { const o = faite(e, j), k = j.l.indexOf(e); return `<li>${court ? '<span class="dot"></span>' : `<input type="checkbox" data-fait="${k}" aria-label="Marquer comme fait : ${esc(e.titre)}" ${o ? 'checked' : ''}>`}<div class="${o ? 'done' : ''}"><button class="lienb" data-va2="${k}">${esc(e.titre)}</button>${court ? `<small>${esc(M[m]?.nom || 'Toutes les matières')}</small>` : ''}</div><span class="min">${e.min} min</span></li>`; }).join('')}</ul></div>`).join('')}${court ? `<a class="btn alt" href="#planning">Voir tout le programme</a>` : ''}`;
+}
+function dessineProgramme() {
+  const c = D.cfg, a = document.activeElement; if (a !== $('ph') && c) $('ph').value = c.h; if (a !== $('prepos') && c) $('prepos').value = c.repos ?? '';
+  $('pcree').hidden = $('precalc').hidden = false; $('pcree').hidden = !!c; $('precalc').hidden = !c; $('psuite').hidden = !c; dessineJour($('pjour'));
+  if (!ready || !c) { $('pinfo').textContent = 'Le site répartit les sections, les exercices, les examens blancs et les fiches selon tes dates, ce qui est déjà appris et tes erreurs.'; return; }
+  const p = programme(), sans = MATIERES.filter(m => !partiel(m.id)); let assez = 0; if (p.trop?.length) for (let h = +c.h + 1; h <= 10 && !assez; h++) if (!calcule([], h).trop.length) assez = h;
+  $('pinfo').innerHTML = !p.jours.length ? 'Les partiels sont passés.' : `Il reste environ <b>${heures(Math.round(p.besoin / 60) * 60)}</b> de travail et tu as <b>${heures(p.dispo)}</b> d'ici là. ` + (p.trop.length ? `Tout ne tient pas : ${assez ? `il faudrait ${assez} h par jour.` : 'même avec 10 h par jour.'} Les matières les plus chargées passent en premier. ` : 'Ça tient. ') + (sans.length ? `<br>${sans.length === MATIERES.length ? 'Aucune date exacte pour l\'instant' : 'Pas de date pour ' + sans.map(m => esc(m.nom)).join(', ')} : je compte comme si c'était le ${esc(long(EXAMENS.debut))}. Ajoute tes partiels plus bas.` : '');
+  $('pjours').innerHTML = p.jours.slice(1).map(x => { const g = new Map(); x.l.forEach(e => { const k = e.t === 'lire' || e.t === 'exo' ? e.m : e.t + e.m, o = g.get(k) || { m: e.m, t: e.t, min: 0 }; o.min += e.min; g.set(k, o); }); return `<li><b>${esc(long(x.d))}</b><div>${[...g.values()].map(o => `<span style="--c:${M[o.m]?.c || 'var(--act)'}"><i></i>${esc({ examen: 'Examen blanc : ', veille: 'Fiche : ' }[o.t] || '')}${esc(M[o.m]?.court || M[o.m]?.nom || 'Cartes et erreurs')}, ${heures(o.min)}</span>`).join('') || 'Repos'}</div></li>`; }).join('');
+}
+const regle = () => put('cfg', { k: 'cfg', h: +$('ph').value, repos: $('prepos').value });
+$('pcfg').onsubmit = e => { e.preventDefault(); if (ready) regle(); }; $('ph').onchange = $('prepos').onchange = () => { if (ready && D.cfg) regle(); };
+$('precalc').onclick = () => { refait(); toast('Programme recalculé.'); };
+for (const b of [$('auj'), $('pjour')]) {
+  b.addEventListener('click', e => {
+    const x = e.target.closest('[data-va2]'); if (!x) return; const t = D.jour.l[x.dataset.va2];
+    if (t.t === 'lire') va(`${t.m}/${encodeURIComponent(t.c)}/${t.i + 1}`); else if (t.t === 'veille') va(t.m + (fv(t.m) ? '/veille' : '')); else if (t.t === 'cartes') start('', dues().length ? 'due' : 'err'); else if (t.t === 'examen') versAtelier(t.m, 'examen'); else { tab = 'exos'; va(t.m); }
+  });
+  b.addEventListener('change', e => {
+    const i = e.target.dataset.fait; if (i == null) return; const t = D.jour.l[i], oui = e.target.checked, k = t.t + t.m;
+    if (t.t === 'lire') { const ok = appris(t.m, t.c).filter(x => x !== t.k); put('s_' + t.m + '_' + t.c, { k: 'sec', ok: oui ? [...ok, t.k] : ok }); }
+    else { if (t.t === 'exo' || t.t === 'examen') put('fait_' + t.t + '_' + t.m, { k: 'fait', n: Math.max(0, compte(t.t, t.m) + (oui ? 1 : -1)) }); put('jour', { ...D.jour, ok: oui ? [...(D.jour.ok || []), k] : (D.jour.ok || []).filter(x => x !== k) }); }
+    document.querySelector(`#pjour [data-fait="${i}"]`)?.focus();
+  });
+}
+
 const opts = MATIERES.map(m => `<option value="${m.id}">${esc(m.nom)}</option>`).join('');
-$('rm').innerHTML = '<option value="">Toutes les matières</option>' + opts; $('pm').innerHTML = opts; chapters();
+$('rm').innerHTML = '<option value="">Toutes les matières</option>' + opts; $('pm').innerHTML = opts; $('rqm').innerHTML = $('rm').innerHTML; chapters();
 
 /* ---------- Démarrage, en gardant la saisie si la page est mise à jour ---------- */
-const F = ['cq', 'cr', 'bulk', 'amot', 'alien', 'acat', 'pt', 'pm', 'pd', 'px', 'rm', 'rch', 'rmode'];
+const F = ['cq', 'cr', 'bulk', 'amot', 'alien', 'acat', 'pt', 'pm', 'pd', 'px', 'rq', 'rqm', 'rm', 'rch', 'rmode'];
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ f: Object.fromEntries(F.map(i => [i, $(i).value])), S, tab, cvue, edit }));
 function run(d) {
