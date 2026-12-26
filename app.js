@@ -69,11 +69,19 @@ function index() { // recalculé seulement quand les données changent
   for (const c of all) by[c.m].push(c);
   for (const m in by) { // cartes déjà vues à revoir, puis au plus NEW nouvelles par jour et par matière
     let left = NEW - by[m].filter(c => D['p_' + c.id]?.n === day()).length;
-    due[m] = by[m].filter(c => { const p = D['p_' + c.id]; return p ? p.due <= day() : left-- > 0; });
+    due[m] = by[m].filter(c => { const p = D['p_' + c.id]; return p ? p.due <= day() : ouvert(c) && left-- > 0; });
   }
   return memo = { ver, all, by, due, id: new Map(all.map(c => [c.id, c])) };
 }
 const NEW = 10;
+// avec un programme, les nouvelles cartes d'un chapitre attendent que sa lecture ait commencé ; un corrigé attend tous les chapitres
+const lecture = (m, c) => !c.corrige && !estExo(m, c);
+function ouvert(k) {
+  if (!D.cfg || k.mine || !k.ci) return true;
+  const m = M[k.m], c = m.chapitres.find(c => c.id === k.ci);
+  return !c || (lecture(m, c) ? [c] : m.chapitres.filter(c => lecture(m, c))).every(c => appris(m.id, c.id).length);
+}
+const enOrdre = l => [...mix(l.filter(c => D['p_' + c.id])), ...l.filter(c => !D['p_' + c.id])]; // déjà vues mélangées, puis nouvelles chapitre par chapitre
 const cards = m => m ? index().by[m] : index().all;
 const dues = m => m ? index().due[m] : Object.values(index().due).flat();
 const prog = id => D['p_' + id] || { lvl: 0, due: '' };
@@ -427,7 +435,7 @@ let S = null; // { mode, list, i, open, pick, good }
 function begin() {
   if (!ready) return;
   const m = $('rm').value, ch = $('rch').value, mode = $('rmode').value, src = mode === 'due' ? dues(m) : cards(m);
-  S = { mode, i: 0, good: 0, open: false, pick: null, list: mode === 'err' ? mix(erreurs(m, ch).filter(e => e.due <= day())).slice(0, 20).map(e => pose(e.m, QUESTIONS.get(e.id).q)) : mode === 'qcm' ? qcm(m, ch) : mix(src.filter(c => !ch || c.ci === ch)).map(c => c.id) };
+  S = { mode, i: 0, good: 0, open: false, pick: null, list: mode === 'err' ? mix(erreurs(m, ch).filter(e => e.due <= day())).slice(0, 20).map(e => pose(e.m, QUESTIONS.get(e.id).q)) : mode === 'qcm' ? qcm(m, ch) : enOrdre(src.filter(c => !ch || c.ci === ch)).map(c => c.id) };
   draw();
 }
 function show() {
@@ -556,19 +564,20 @@ $('vprint').onclick = () => print();
 
 /* ---------- Programme automatique ---------- */
 const SEANCES = { maths: 6, microeconomie: 5, comptabilite: 4, macroeconomie: 3, 'excel-vba': 3 }; // séances d'exercices de 30 minutes
+const titreCh = (m, c) => M[m]?.chapitres.find(x => x.id === c)?.titre || '';
 const compte = (t, m) => D['fait_' + t + '_' + m]?.n || 0;
 const partiel = m => rows('plan').filter(e => e.m === m && e.t === 'Partiel').map(e => e.d).sort()[0]; // date saisie par l'élève
 const heures = n => { const h = Math.floor(n / 60), r = n % 60; return h ? h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : '') : n + ' min'; };
 const plus = (d, n) => { const x = asDate(d); x.setDate(x.getDate() + n); return [x.getFullYear(), String(x.getMonth() + 1).padStart(2, '0'), String(x.getDate()).padStart(2, '0')].join('-'); };
 const faite = (e, j) => e.t === 'lire' ? appris(e.m, e.c).includes(e.k) : (j?.ok || []).includes(e.t + e.m) || e.t === 'examen' && rows('exam').some(x => x.m === e.m && x.t >= +asDate(j.d));
-const reglage = () => { const c = D.cfg; return c && { h: c.h, repos: c.repos ?? '', sig: [c.h, c.repos, ...MATIERES.map(m => partiel(m.id) || '')].join() }; };
+const reglage = () => { const c = D.cfg; return c && { h: c.h, repos: c.repos ?? '', sig: ['ordre', c.h, c.repos, ...MATIERES.map(m => partiel(m.id) || '')].join() }; };
 function calcule(garde, h = D.cfg.h) { // garde : ce qui est déjà fait aujourd'hui. Renvoie un programme par jour, d'ici au dernier partiel
   const g = reglage(), P = {}, jours = [];
   for (const m of MATIERES) {
     const d = partiel(m.id) || EXAMENS.debut; if (d <= day() || !cards(m.id).length && !m.chapitres.length) continue;
     const l = sommaire().filter(s => s.m === m.id && !s.c.corrige && !estExo(m, s.c) && !appris(m.id, s.c.id).includes(s.k)).map(s => ({ t: 'lire', m: m.id, c: s.c.id, i: s.i, k: s.k, titre: s.titre, min: s.min }));
     const n = Math.max(0, (SEANCES[m.id] || 0) - compte('exo', m.id)), pas = Math.max(1, Math.floor(l.length / (n + 1)));
-    for (let i = 0; i < n; i++) l.splice(Math.min(l.length, (i + 1) * pas + i), 0, { t: 'exo', m: m.id, titre: 'Exercices interactifs ou une annale', min: 30 });
+    for (let i = 0; i < n; i++) { const k = Math.min(l.length, (i + 1) * pas + i), v = l.slice(0, k).filter(e => e.t === 'lire').pop(), suite = l.slice(k).some(e => e.t === 'lire'); l.splice(k, 0, { t: 'exo', m: m.id, titre: v && suite ? `Exercices, sans dépasser « ${titreCh(m.id, v.c)} »` : 'Exercices interactifs ou une annale', min: 30 }); }
     const f = format(m); P[m.id] = { d, l, exa: f.n > 9 && !compte('examen', m.id) && !rows('exam').some(x => x.m === m.id) ? { t: 'examen', m: m.id, titre: 'Examen blanc et correction', min: f.min + 15 } : null, faible: 1 + Math.min(1, erreurs(m.id).length / 10), veille: { t: 'veille', m: m.id, titre: 'Fiche de la veille', min: 15 } };
   }
   const fin = Object.values(P).map(p => p.d).sort().pop(); if (!fin) return { jours, besoin: 0, dispo: 0 };
@@ -582,14 +591,20 @@ function calcule(garde, h = D.cfg.h) { // garde : ce qui est déjà fait aujourd
     for (const m in P) if (plus(d, 1) === P[m].d && !l.some(e => e.t === 'veille' && e.m === m)) met(P[m].veille); // la veille passe avant tout, même un jour de repos
     if (t >= 15 && !l.some(e => e.t === 'cartes')) met({ t: 'cartes', m: '', titre: 'Cartes du jour et erreurs', min: 15 });
     const ouvre = Object.keys(P).filter(m => d < P[m].d);
-    for (const m of ouvre.sort((a, b) => P[a].d < P[b].d ? -1 : 1)) { const x = P[m].exa; if (x && plus(d, 6) >= P[m].d && t >= x.min && l.filter(e => e.t === 'examen').length < 2) { met(x); P[m].exa = null; } }
+    // examen blanc : après la dernière lecture, sauf s'il ne reste plus assez de jours pour tous les placer (deux par jour)
+    const lu = m => !P[m].l.some(e => e.t === 'lire'), presse = m => { let n = 0; for (let x = d; x < P[m].d; x = plus(x, 1)) n += travaille(x) ? 2 : 0; return n <= ouvre.filter(x => P[x].exa && P[x].d <= P[m].d).length; };
+    for (const m of ouvre.sort((a, b) => P[a].d < P[b].d ? -1 : P[a].d > P[b].d ? 1 : lu(b) - lu(a))) { const x = P[m].exa; if (x && plus(d, 6) >= P[m].d && (lu(m) || presse(m)) && t >= x.min && l.filter(e => e.t === 'examen').length < 2) { met(lu(m) ? x : { ...x, titre: 'Examen blanc et correction (il reste des chapitres à lire)' }); P[m].exa = null; } }
     const pris = new Set(l.filter(e => e.t === 'lire' || e.t === 'exo').map(e => e.m)), part = Math.max(45, t / Math.max(1, 3 - pris.size));
     while (t >= 5) {
       let q = null, s = 0; for (const m of ouvre) { if (!P[m].l.length || pris.has(m) || pris.size >= 3 && ouvre.some(x => pris.has(x) && P[x].l.length)) continue; let j = 0; for (let x = d; x < P[m].d; x = plus(x, 1)) j += travaille(x); const v = reste(m) / Math.max(1, j) * P[m].faible; if (v > s) { s = v; q = m; } }
       if (!q) q = [...pris].find(m => P[m]?.l.length && P[m].l[0].min <= t); if (!q) break;
       pris.add(q); let u = 0; while (P[q].l.length && (u === 0 || u + P[q].l[0].min <= part) && P[q].l[0].min <= Math.max(t, 0)) { const e = P[q].l.shift(); u += e.min; met(e); } if (!u) { if ([...pris].length >= ouvre.length || pris.size >= 3) break; }
     }
-    jours.push({ d, l });
+    if (garde.length && d === day()) for (const m in P) { // ce qui est déjà fait reprend sa place dans l'ordre du cours
+      const o = sommaire(), rang = e => o.findIndex(s => s.m === e.m && s.c.id === e.c && s.k === e.k), k = l.flatMap((e, i) => e.t === 'lire' && e.m === m ? [i] : []);
+      k.map(i => l[i]).sort((a, b) => rang(a) - rang(b)).forEach((e, i) => l[k[i]] = e);
+    }
+    jours.push({ d, l: [...l.filter(e => e.t !== 'cartes'), ...l.filter(e => e.t === 'cartes')] }); // les cartes après la lecture
   }
   return { jours, besoin, dispo, trop: Object.keys(P).filter(m => P[m].l.length) };
 }
@@ -603,7 +618,7 @@ function dessineJour(b, court) {
   if (!g) { b.innerHTML = court ? `<p>${ready ? 'Dis combien de temps tu as par jour, le site répartit tout jusqu\'aux partiels.' : 'Chargement…'}</p><a class="btn" href="#planning">Créer mon programme</a>` : ''; return; }
   if (j?.d !== day() || j.sig !== g.sig) { if (!prevu) { prevu = true; b.innerHTML = '<p>Calcul du programme…</p>'; setTimeout(() => { prevu = false; refait(); }); } return; }
   const L = j.l.filter(e => !e.m || M[e.m]), n = L.filter(e => faite(e, j)).length, m = L.filter(e => !faite(e, j)).reduce((n, e) => n + e.min, 0), l = court ? L.filter(e => !faite(e, j)).slice(0, 4) : L;
-  b.innerHTML = `<p class="fait"><b>${!L.length ? 'Repos aujourd\'hui.' : n === L.length ? 'Tout est fait pour aujourd\'hui.' : court ? `Il reste ${heures(m)}.` : `${esc(long(day()))} : ${n} sur ${L.length}, il reste ${heures(m)}.`}</b></p>${groupes(l).map(([m, x]) => `<div class="grp" style="--c:${M[m]?.c || 'var(--act)'}">${court ? '' : `<h3><span class="dot"></span>${esc(M[m]?.nom || 'Toutes les matières')}<span class="min">${heures(x.reduce((n, e) => n + e.min, 0))}</span></h3>`}<ul class="prog">${x.map(e => { const o = faite(e, j), k = j.l.indexOf(e); return `<li>${court ? '<span class="dot"></span>' : `<input type="checkbox" data-fait="${k}" aria-label="Marquer comme fait : ${esc(e.titre)}" ${o ? 'checked' : ''}>`}<div class="${o ? 'done' : ''}"><button class="lienb" data-va2="${k}">${esc(e.titre)}</button>${court ? `<small>${esc(M[m]?.nom || 'Toutes les matières')}</small>` : ''}</div><span class="min">${e.min} min</span></li>`; }).join('')}</ul></div>`).join('')}${court ? `<a class="btn alt" href="#planning">Voir tout le programme</a>` : ''}`;
+  b.innerHTML = `<p class="fait"><b>${!L.length ? 'Repos aujourd\'hui.' : n === L.length ? 'Tout est fait pour aujourd\'hui.' : court ? `Il reste ${heures(m)}.` : `${esc(long(day()))} : ${n} sur ${L.length}, il reste ${heures(m)}.`}</b></p>${groupes(l).map(([m, x]) => `<div class="grp" style="--c:${M[m]?.c || 'var(--act)'}">${court ? '' : `<h3><span class="dot"></span>${esc(M[m]?.nom || 'Toutes les matières')}<span class="min">${heures(x.reduce((n, e) => n + e.min, 0))}</span></h3>`}<ul class="prog">${x.map((e, n) => { const o = faite(e, j), k = j.l.indexOf(e), ch = !court && e.t === 'lire' && x.slice(0, n).filter(y => y.t === 'lire').pop()?.c !== e.c ? `<li class="chap">${esc(titreCh(m, e.c))}</li>` : ''; return `${ch}<li>${court ? '<span class="dot"></span>' : `<input type="checkbox" data-fait="${k}" aria-label="Marquer comme fait : ${esc(e.titre)}" ${o ? 'checked' : ''}>`}<div class="${o ? 'done' : ''}"><button class="lienb" data-va2="${k}">${esc(e.titre)}</button>${court ? `<small>${esc(M[m]?.nom || 'Toutes les matières')}${e.t === 'lire' ? ' · ' + esc(titreCh(m, e.c)) : ''}</small>` : ''}</div><span class="min">${e.min} min</span></li>`; }).join('')}</ul></div>`).join('')}${court ? `<a class="btn alt" href="#planning">Voir tout le programme</a>` : ''}`;
 }
 function dessineProgramme() {
   const c = D.cfg, a = document.activeElement; if (a !== $('ph') && c) $('ph').value = c.h; if (a !== $('prepos') && c) $('prepos').value = c.repos ?? '';
@@ -611,7 +626,7 @@ function dessineProgramme() {
   if (!ready || !c) { $('pinfo').textContent = 'Le site répartit les sections, les exercices, les examens blancs et les fiches selon tes dates, ce qui est déjà appris et tes erreurs.'; return; }
   const p = programme(), sans = MATIERES.filter(m => !partiel(m.id)); let assez = 0; if (p.trop?.length) for (let h = +c.h + 1; h <= 10 && !assez; h++) if (!calcule([], h).trop.length) assez = h;
   $('pinfo').innerHTML = !p.jours.length ? 'Les partiels sont passés.' : `Il reste environ <b>${heures(Math.round(p.besoin / 60) * 60)}</b> de travail et tu as <b>${heures(p.dispo)}</b> d'ici là. ` + (p.trop.length ? `Tout ne tient pas : ${assez ? `il faudrait ${assez} h par jour.` : 'même avec 10 h par jour.'} Les matières les plus chargées passent en premier. ` : 'Ça tient. ') + (sans.length ? `<br>${sans.length === MATIERES.length ? 'Aucune date exacte pour l\'instant' : 'Pas de date pour ' + sans.map(m => esc(m.nom)).join(', ')} : je compte comme si c'était le ${esc(long(EXAMENS.debut))}. Ajoute tes partiels plus bas.` : '');
-  $('pjours').innerHTML = p.jours.slice(1).map(x => { const g = new Map(); x.l.forEach(e => { const k = e.t === 'lire' || e.t === 'exo' ? e.m : e.t + e.m, o = g.get(k) || { m: e.m, t: e.t, min: 0 }; o.min += e.min; g.set(k, o); }); return `<li><b>${esc(long(x.d))}</b><div>${[...g.values()].map(o => `<span style="--c:${M[o.m]?.c || 'var(--act)'}"><i></i>${esc({ examen: 'Examen blanc : ', veille: 'Fiche : ' }[o.t] || '')}${esc(M[o.m]?.court || M[o.m]?.nom || 'Cartes et erreurs')}, ${heures(o.min)}</span>`).join('') || 'Repos'}</div></li>`; }).join('');
+  $('pjours').innerHTML = p.jours.slice(1).map(x => { const g = new Map(); x.l.forEach(e => { const k = e.t === 'lire' || e.t === 'exo' ? e.m : e.t + e.m, o = g.get(k) || { m: e.m, t: e.t, min: 0, ch: new Set() }; o.min += e.min; if (e.t === 'lire') o.ch.add(titreCh(e.m, e.c)); g.set(k, o); }); return `<li><b>${esc(long(x.d))}</b><div>${[...g.values()].map(o => `<span style="--c:${M[o.m]?.c || 'var(--act)'}"><i></i>${esc({ examen: 'Examen blanc : ', veille: 'Fiche : ' }[o.t] || '')}${esc(M[o.m]?.court || M[o.m]?.nom || 'Cartes et erreurs')}, ${heures(o.min)}${o.ch.size ? `<small>${[...o.ch].map(esc).join('<br>')}</small>` : ''}</span>`).join('') || 'Repos'}</div></li>`; }).join('');
 }
 const regle = () => put('cfg', { k: 'cfg', h: +$('ph').value, repos: $('prepos').value });
 $('pcfg').onsubmit = e => { e.preventDefault(); if (ready) regle(); }; $('ph').onchange = $('prepos').onchange = () => { if (ready && D.cfg) regle(); };
