@@ -88,7 +88,7 @@ function qcm(m, ch) {
 }
 
 /* ---------- Carnet d'erreurs : une question ratée revient jusqu'à deux réussites, à un jour d'écart ---------- */
-const pose = (m, q) => ({ m, h: code(m, q), q: q.q, bon: q.choix[q.bonne], choix: mix(q.choix), expl: q.expl });
+const pose = (m, q) => ({ m, h: code(m, q), q: q.q, bon: q.choix[q.bonne], choix: mix(q.choix), expl: q.expl, code: q.code });
 const code = (m, q) => { let h = 5381; for (const c of m + q.q + q.choix[q.bonne]) h = (h * 33 ^ c.charCodeAt(0)) >>> 0; return 'e_' + h.toString(36); };
 const QUESTIONS = new Map(MATIERES.flatMap(m => m.chapitres.flatMap(c => c.qcm.map(q => [code(m.id, q), { m: m.id, c: c.id, q }]))));
 function retient(h, m, juste) {
@@ -180,14 +180,16 @@ function anime(change) { // passage fluide d'une page à l'autre, quand le navig
 let cur = null, tab = 'cours', cvue = 'fiches', edit = null;
 const part = i => decodeURIComponent(location.hash.slice(1)).split('/')[i];
 const chapitre = () => M[part(0)]?.chapitres.find(c => c.id === part(1));
-const view = () => { const h = part(0); return M[h] ? part(1) === 'veille' && fv(h) ? 'veille' : chapitre() ? 'lecteur' : 'matiere' : ['reviser', 'planning', 'recherche'].includes(h) ? h : 'accueil'; };
+const enLabo = () => part(0) === 'excel-vba' && LABO.est(part(1));
+const view = () => { const h = part(0); return M[h] ? enLabo() ? 'labo' : part(1) === 'veille' && fv(h) ? 'veille' : chapitre() ? 'lecteur' : 'matiere' : ['reviser', 'planning', 'recherche'].includes(h) ? h : 'accueil'; };
 function route(first) {
   const lu0 = lu;
   const v = view(), h = part(0);
   if (cur !== (M[h] ? h : null)) { flushNote(); savePosts(); if (!first) stopEdit(); }
   if (cur !== (M[h] ? h : null)) quitteJeu();
+  if (v !== 'labo') LABO.quitte();
   cur = M[h] ? h : null;
-  for (const s of ['accueil', 'matiere', 'lecteur', 'reviser', 'planning', 'recherche', 'veille']) $(s).hidden = s !== v;
+  for (const s of ['accueil', 'matiere', 'lecteur', 'reviser', 'planning', 'recherche', 'veille', 'labo']) $(s).hidden = s !== v;
   document.querySelectorAll('header a').forEach(a => a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (v === 'reviser' && !S) begin(); else draw();
   if (v === 'recherche') $('rq').focus();
@@ -231,6 +233,7 @@ function draw() {
     if (document.activeElement !== $('note') && !noteT) $('note').value = D['note_' + cur]?.txt || '';
   }
   if (v === 'lecteur') lire();
+  if (v === 'labo') LABO.page($('labo'), part(1), part(2), ready);
   if (v === 'veille') dessineVeille();
   if (v === 'recherche') cherche();
   if (v === 'planning') {
@@ -264,7 +267,7 @@ function dessineParties(m) {
   if (tab === 'cours') {
     const F = fiches(m), L = (LIENS[m.id] || []).filter(f => f[0] === 'cours'), P = m.pages.filter(p => !PAGE_EXO.test(p[0]));
     $('flcours').innerHTML = lignesAjout('cours') + P.map(([t, u]) => ligne(t, u, 'Page Claude')).join('') + L.map(f => ligne(f[1], lien(f[2]), TYPES[f[3]] || '')).join('') || `<li><div>Aucun fichier de cours ici. <button class="mini" data-va="ajouter">Ajouter un fichier</button></div></li>`;
-    $('chaps').innerHTML = (fv(m.id) ? `<a class="veille" href="#${m.id}/veille"><b>Fiche de la veille</b><span>L'essentiel sur une page, à imprimer</span></a>` : '') + F.map((c, i) => { const n = Math.max(1, sections(m.id, c)), o = Math.min(n, appris(m.id, c.id).length), [, a, b] = c.titre.match(/^((?:Chapitre|Thème|Dossier|Cours|Méthode) [\d]+(?: bis)?) : (.*)$/) || [, '', c.titre];
+    $('chaps').innerHTML = (fv(m.id) ? `<a class="veille" href="#${m.id}/veille"><b>Fiche de la veille</b><span>L'essentiel sur une page, à imprimer</span></a>` : '') + (m.id === 'excel-vba' ? '<a class="veille lab" href="#excel-vba/labo"><b>Labo VBA</b><span>Écris et exécute tes macros ici</span></a>' : '') + F.map((c, i) => { const n = Math.max(1, sections(m.id, c)), o = Math.min(n, appris(m.id, c.id).length), [, a, b] = c.titre.match(/^((?:Chapitre|Thème|Dossier|Cours|Méthode) [\d]+(?: bis)?) : (.*)$/) || [, '', c.titre];
       return `<a class="chap hue${i % 6}" href="#${m.id}/${encodeURIComponent(c.id)}"><span class="num">${i + 1}</span><span class="ct">${a ? `<small>${esc(a)}</small>` : ''}<b>${esc(b[0].toUpperCase() + b.slice(1))}</b><small>${pl(n, 'section')}${c.cartes.length ? ', ' + pl(c.cartes.length, 'carte') : ''}</small></span><span class="jauge" role="img" aria-label="${o} sur ${n} apprises"><i style="width:${o / n * 100}%"></i></span></a>`; }).join('') || `<div class="pan"><h2>Pas encore de cours ici</h2><p>Ajoute tes PDF ou tes photos de notes. Claude en fera des fiches comme dans les autres matières.</p><button data-va="ajouter">Ajouter mon cours</button></div>`;
     $('cgrille').dataset.vue = cvue; $('cvue').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.cv === cvue));
   }
@@ -289,9 +292,10 @@ $('cvue').onclick = e => { const b = e.target.closest('[data-cv]'); if (b) { cvu
 $('dcartes').addEventListener('toggle', () => draw());
 
 /* ---------- Exercices interactifs ---------- */
-const NOMS = { qcm: 'QCM', vf: 'Contre la montre', paires: 'À relier', calcul: 'Calcul', tri: 'À classer', ordre: 'À ordonner', saisie: 'À écrire', cartes: 'Cartes', schema: 'Schéma', dictee: 'À l\'oral', examen: 'Chronométré' };
+const NOMS = { qcm: 'QCM', vf: 'Contre la montre', paires: 'À relier', calcul: 'Calcul', tri: 'À classer', ordre: 'À ordonner', saisie: 'À écrire', cartes: 'Cartes', schema: 'Schéma', dictee: 'À l\'oral', labo: 'Pratique', examen: 'Chronométré' };
 function listeAteliers(m) {
   const q = m.chapitres.flatMap(c => c.qcm), cs = cards(m.id), l = [];
+  if (m.id === 'excel-vba') l.push({ id: 'labo', t: 'labo', titre: 'Labo VBA', desc: 'Écris une macro et exécute-la ici, avec la feuille, le pas à pas et les boîtes de dialogue.', va: '#excel-vba/labo' }, { id: 'train', t: 'labo', titre: "S'entraîner", desc: `${LABO.total} exercices par notion. Le site teste ta macro et t'aide autant que tu veux.`, va: '#excel-vba/entrainement' }, { id: 'tps', t: 'labo', titre: 'Exercices de TP', desc: `Les TP2 à TP7, à faire dans le labo, avec indices et solutions.`, va: '#excel-vba/tp' }, { id: 'lire', t: 'labo', titre: 'Lire du code', desc: `${LABO.lire} macros à jouer dans ta tête : que montre la MsgBox ?`, va: '#excel-vba/lire' });
   if (q.length || cs.length > 3) l.push({ id: 'qcm', t: 'qcm', titre: 'QCM mélangé', desc: q.length ? q.length > 20 ? `20 questions tirées parmi ${q.length}, tous chapitres confondus.` : `${pl(q.length, 'question')}, tous chapitres confondus.` : '20 questions tirées de tes cartes.' });
   if (q.length || cs.length > 9) { const f = format(m); l.push({ id: 'examen', t: 'examen', titre: 'Examen blanc', desc: `${f.n} questions, ${f.min} minutes, une note sur 20.`, f }); }
   (ATELIERS[m.id] || []).forEach((a, i) => l.push({ id: 'a' + i, ...a }));
@@ -315,9 +319,10 @@ $('ateliers').onclick = e => { const b = e.target.closest('[data-at]'); if (b) o
 $('annales').onclick = e => { if ('exam' in e.target.dataset) versAtelier(cur, 'examen'); };
 function ouvreAtelier(id, quoi) {
   const m = M[id], a = listeAteliers(m).find(x => x.id === quoi); if (!a) return;
+  if (a.va) return void (location.hash = a.va);
   if (a.t === 'qcm') return start(cur, 'qcm'); if (a.t === 'cartes') return start(cur, dues(cur).length ? 'due' : 'all');
   $('exliste').hidden = true; $('jeu').hidden = false;
-  JEU.ouvre($('jeu'), a, { cartes: cards(cur), qcm: m.chapitres.flatMap(c => c.qcm), tirage: () => tirage(m, a.f.n), retient: (q, juste) => retient(q.h, q.m, juste), notes: () => rows('exam').filter(x => x.m === m.id).sort((x, y) => y.t - x.t), note: note => put('x_' + uid(), { k: 'exam', m: m.id, note, t: Date.now() }), quitte() { quitteJeu(); $('ateliers').querySelector(`[data-at="${a.id}"]`)?.focus(); },
+  JEU.ouvre($('jeu'), a, { cartes: cards(cur), qcm: m.chapitres.flatMap(c => c.qcm).filter(x => !x.code), tirage: () => tirage(m, a.f.n), retient: (q, juste) => retient(q.h, q.m, juste), notes: () => rows('exam').filter(x => x.m === m.id).sort((x, y) => y.t - x.t), note: note => put('x_' + uid(), { k: 'exam', m: m.id, note, t: Date.now() }), quitte() { quitteJeu(); $('ateliers').querySelector(`[data-at="${a.id}"]`)?.focus(); },
     fini(g, n) { if (a.t === 'vf' && n < 5) return; const k = 'j_' + m.id + '_' + a.id, p = Math.round(g / n * 100); if (p > (D[k]?.best ?? -1)) put(k, { k: 'jeu', best: p }); } });
   $('jeu').scrollIntoView({ block: 'start', behavior: 'instant' });
 }
@@ -365,10 +370,11 @@ function lire() {
     $('lcorps').dataset.k = kk; $('lcorps').innerHTML = `<div class="outils"><button class="alt" id="btrous" aria-pressed="${trous}"></button></div>`;
     (tout ? secs : [secs[i]]).forEach(s => {
       const j = secs.indexOf(s), a = document.createElement('section'); a.className = 'sect hue' + j % 6;
-      a.innerHTML = `<header class="st"><span class="num">${j + 1}</span><h2 tabindex="-1">${esc(s.titre)}</h2></header><div class="fiche"></div>${s.q.length ? `<div class="verif"><h3>Vérifie que c'est compris</h3>${s.q.map((q, x) => `<div class="vq" data-s="${j}" data-q="${x}"><p>${esc(q.q)}</p><div class="ch">${mix(q.choix.map((_, y) => y)).map(y => `<button data-r="${y}">${esc(q.choix[y])}</button>`).join('')}</div><div role="status"></div></div>`).join('')}</div>` : ''}`;
+      a.innerHTML = `<header class="st"><span class="num">${j + 1}</span><h2 tabindex="-1">${esc(s.titre)}</h2></header><div class="fiche"></div>${s.q.length ? `<div class="verif"><h3>Vérifie que c'est compris</h3>${s.q.map((q, x) => `<div class="vq" data-s="${j}" data-q="${x}"><p>${esc(q.q)}</p>${q.code ? `<pre>${esc(q.code)}</pre>` : ''}<div class="ch">${mix(q.choix.map((_, y) => y)).map(y => `<button data-r="${y}">${esc(q.choix[y])}</button>`).join('')}</div><div role="status"></div></div>`).join('')}</div>` : ''}`;
       const f = a.querySelector('.fiche'); if (s.avant) { const p = s.avant.cloneNode(true); p.className = 'chapeau'; f.append(p); } f.append(...s.d.cloneNode(true).childNodes);
       $('lcorps').append(a);
     });
+    if (cur === 'excel-vba') { LABO.enrichit($('lcorps')); if (c.id === 'tp') $('lcorps').insertAdjacentHTML('afterbegin', LABO.barre('tp')); }
     const p = document.createElement('div'); p.className = 'row pied'; p.id = 'lpied'; $('lcorps').append(p);
   }
   $('btrous').textContent = trous ? 'Montrer les mots clés' : 'Cacher les mots clés'; $('btrous').setAttribute('aria-pressed', trous); $('lcorps').classList.toggle('trous', trous);
@@ -378,6 +384,7 @@ function lire() {
 const va = h => location.hash = h;
 $('lplan').addEventListener('change', e => { if (e.target.id === 'lsaut') va(`${lu}/${e.target.value}`); });
 $('lcorps').addEventListener('click', e => {
+  if (e.target.closest('.w,.cod')) return; // outils VBA, gérés par labo.js
   const b = e.target.closest('button'); if (!b) { const w = trous && e.target.closest('.fiche b,.fiche strong'); if (w) w.classList.toggle('vu'); return; }
   const c = chapitre(), id = 's_' + cur + '_' + c.id, d = b.dataset, ok = appris(cur, c.id);
   if (b.id === 'btrous') { trous = !trous; $('lcorps').querySelectorAll('.vu').forEach(x => x.classList.remove('vu')); draw(); }
@@ -445,7 +452,7 @@ function show() {
   $('prog').textContent = `${quiz ? 'Question' : 'Carte'} ${S.i + 1} sur ${n}`;
   if (quiz) {
     const q = S.list[S.i], p = S.pick !== null; C.style.setProperty('--c', M[q.m].c);
-    C.innerHTML = `<small>${esc(M[q.m].nom)}</small><p class="q">${esc(q.q)}</p><div class="ch">${q.choix.map((c, i) => `<button data-c="${i}" ${p ? 'disabled' : ''} class="${p ? c === q.bon ? 'ok' : i === S.pick ? 'ko' : '' : ''}">${esc(c)}</button>`).join('')}</div>${p ? `<p role="status"><b>${q.choix[S.pick] === q.bon ? 'Bonne réponse.' : 'Raté. La bonne réponse est encadrée en vert.'}</b> ${esc(q.expl)}</p>` : ''}`;
+    C.innerHTML = `<small>${esc(M[q.m].nom)}</small><p class="q">${esc(q.q)}</p>${q.code ? `<pre>${esc(q.code)}</pre>` : ''}<div class="ch">${q.choix.map((c, i) => `<button data-c="${i}" ${p ? 'disabled' : ''} class="${p ? c === q.bon ? 'ok' : i === S.pick ? 'ko' : '' : ''}">${esc(c)}</button>`).join('')}</div>${p ? `<p role="status"><b>${q.choix[S.pick] === q.bon ? 'Bonne réponse.' : 'Raté. La bonne réponse est encadrée en vert.'}</b> ${esc(q.expl)}</p>` : ''}`;
     a.innerHTML = p ? '<button data-a="next">Suivante</button>' : ''; return;
   }
   const c = index().id.get(S.list[S.i]);
@@ -533,6 +540,7 @@ function cherche() {
   const phrase = norm(q), tous = t => l.every(w => t.includes(w)), R = [];
   for (const s of sommaire()) if ((!m || s.m === m) && tous(s.nt + ' ' + s.n)) R.push({ p: (norm(s.titre).includes(phrase) ? 9 : 0) + (tous(s.nt) ? 4 : 0) + (s.n.includes(phrase) ? 3 : 0) + (s.c.corrige ? 0 : 1), h: `#${s.m}/${encodeURIComponent(s.c.id)}/${s.i + 1}`, m: s.m, t: s.titre, d: s.c.titre, x: s.t });
   for (const c of cards(m)) { const t = norm(c.q + ' ' + c.r); if (tous(t)) R.push({ p: t.includes(phrase) ? 2 : 0, h: c.ci ? `#${c.m}/${encodeURIComponent(c.ci)}` : '#' + c.m, m: c.m, t: c.q, d: 'Carte', x: c.r }); }
+  if (!m || m === 'excel-vba') for (const e of LABO.exercices) { const t = norm(e.t + ' ' + e.x); if (tous(t)) R.push({ p: norm(e.t).includes(phrase) ? 3 : 0, h: e.h, m: 'excel-vba', t: e.t, d: e.d, x: e.x }); }
   R.sort((a, b) => b.p - a.p); $('rqn').textContent = R.length ? pl(R.length, 'résultat') + (R.length > 40 ? '. Voici les 40 premiers.' : '.') : `Rien pour « ${q} ». Essaie un mot plus court.`;
   $('rql').innerHTML = R.slice(0, 40).map(r => `<li style="--c:${M[r.m].c}"><span class="dot"></span><div><a href="${r.h}">${surligne(r.t, l)}</a><small>${esc(M[r.m].nom)}, ${esc(r.d)}</small><p>${surligne(r.x, l)}</p></div></li>`).join('');
 }
@@ -621,13 +629,18 @@ for (const b of [$('auj'), $('pjour')]) {
   });
 }
 
+/* ---------- Labo VBA : ses données vont dans le même espace que le reste ---------- */
+LABO.init({
+  lit: (k, d) => { try { return D['vba_' + k] ? JSON.parse(D['vba_' + k].v) : d; } catch { return d; } },
+  ecrit: (k, v) => put('vba_' + k, v == null ? null : { k: 'vba', v: JSON.stringify(v) }), toast, redessine: () => draw() });
+
 const opts = MATIERES.map(m => `<option value="${m.id}">${esc(m.nom)}</option>`).join('');
 $('rm').innerHTML = '<option value="">Toutes les matières</option>' + opts; $('pm').innerHTML = opts; $('rqm').innerHTML = $('rm').innerHTML; chapters();
 
 /* ---------- Démarrage, en gardant la saisie si la page est mise à jour ---------- */
 const F = ['cq', 'cr', 'bulk', 'amot', 'alien', 'acat', 'pt', 'pm', 'pd', 'px', 'rq', 'rqm', 'rm', 'rch', 'rmode'];
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({ f: Object.fromEntries(F.map(i => [i, $(i).value])), S, tab, cvue, edit }));
+hot?.snapshot?.(() => (LABO.videTout(), { f: Object.fromEntries(F.map(i => [i, $(i).value])), S, tab, cvue, edit }));
 function run(d) {
   if (d?.f) { for (const i of F) if (d.f[i] != null) { $(i).value = d.f[i]; if (i === 'rm') chapters(); } S = d.S; tab = PARTIES.some(p => p[0] === d.tab) ? d.tab : tab; cvue = d.cvue || cvue; edit = d.edit; if (edit) { $('ftitre').textContent = 'Modifier la carte'; $('cancel').hidden = false; } }
   lock(); route(true); addEventListener('hashchange', () => anime(() => route(false)));

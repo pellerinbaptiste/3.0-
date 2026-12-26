@@ -14,8 +14,7 @@ const MATIERES = [
     ['Révisions EEPMC', A + 'CCmMm8YV2N2txPeWTv1B7i'],
     ['Les thèses de Lefort, Derrida, Kant et Popper', A + 'HR3NVgHQS6fvbEuXjeZuuT'],
     ['Kant', A + 'DcimpjMFRhkfAReP4AEzis']] },
-  { id: 'excel-vba', nom: 'Excel VBA', c: '#5530ad', chapitres: [], pages: [
-    ['VBA de zéro', A + '4VRFfkJ9KTkC6H6Raw7Ktj']] },
+  { id: 'excel-vba', nom: 'Excel VBA', c: '#5530ad', chapitres: [], pages: [] },
   { id: 'macroeconomie', nom: 'Macroéconomie', c: '#3a40bd', chapitres: [], pages: [
     ['Macroéconomie', A + 'MT1fHKbiV7CRwQhCfhKgDi'],
     ['Dossier 2 : opérations sur les produits', A + 'PyrZMeE7eV6y2mQnNP17UZ'],
