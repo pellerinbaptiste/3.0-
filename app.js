@@ -120,47 +120,25 @@ document.querySelectorAll('[data-post]').forEach(b => b.onclick = () => {
   document.querySelector(`${cur ? '#mposts' : '#posts'} [data-id="${k}"] textarea`)?.focus();
 });
 
-/* ---------- Bibliothèque de l'accueil : textures dessinées ici, livre que l'on tire ---------- */
-function texture(w, h, paint) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
-  let s = 7; const rnd = n => (s = (s * 16807) % 2147483647) % n;
-  paint((col, a, b, l = 1, t = 1) => { x.fillStyle = col; x.fillRect(a, b, l, t); }, rnd);
-  return `url(${c.toDataURL()})`;
+/* ---------- Éventail de l'accueil ---------- */
+let actif = MATIERES.find(m => m.chapitres.length)?.id;
+const deplie = id => { actif = id; for (const a of $('shelf').children) a.classList.toggle('on', a.dataset.m === id); };
+$('shelf').addEventListener('pointerover', e => { const a = e.target.closest('a'); if (a && e.pointerType === 'mouse') deplie(a.dataset.m); });
+$('shelf').addEventListener('focusin', e => { const a = e.target.closest('a'); if (a?.matches(':focus-visible')) deplie(a.dataset.m); });
+function anime(change) { // passage fluide d'une page à l'autre, quand le navigateur le permet
+  if (!document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion:reduce)').matches) return change();
+  const panneau = id => id && document.querySelector(`#shelf [data-m="${id}"]`), avant = cur;
+  let p = view() === 'matiere' && !$('accueil').hidden ? panneau(location.hash.slice(1)) : null;
+  if (p) p.style.viewTransitionName = 'matiere';
+  document.documentElement.style.setProperty('--vt', MATIERES.find(m => m.id === (p?.dataset.m || avant))?.c || 'transparent');
+  const t = document.startViewTransition(() => {
+    if (p) p.style.viewTransitionName = '';
+    change(); p = null;
+    if (avant && view() === 'accueil') { deplie(avant); p = panneau(avant); p.style.viewTransitionName = 'matiere'; }
+  });
+  t.ready.catch(() => {}); t.updateCallbackDone.catch(() => {});
+  t.finished.catch(() => {}).then(() => { if (p) p.style.viewTransitionName = ''; });
 }
-const cesure = s => esc(s).replace(/(acro|icro|ompta|cono|colo)(?=.{4})/g, '$1&shy;');
-const BOIS = ['#a9834e', '#b48d56', '#9c7745', '#a47e4a'];
-const planches = (px, r, w, y, h) => { for (let j = y; j < y + h; j++) for (let i = 0; i < w; i++) px(BOIS[r(4)], i, j); };
-const mur = texture(96, 46, (px, r) => { // une rangée de livres, puis la planche qui la porte
-  const dos = ['#6b2a26', '#7a4226', '#3a5232', '#2d4460', '#523659', '#7d6632', '#4a3524', '#2f5553'];
-  px('#1a1007', 0, 0, 96, 40); planches(px, r, 96, 40, 6); px('#c49b62', 0, 40, 96, 1); px('#6d5230', 0, 45, 96, 1);
-  for (const x of [15, 47, 79]) px('#6d5230', x, 41, 1, 4);
-  for (let i = 0; i < 96;) {
-    const w = Math.min(4 + r(5), 96 - i), h = 26 + r(10), y = 40 - h, c = dos[r(dos.length)];
-    if (w > 2 && r(12)) {
-      px(c, i, y, w - 1, h); px('#fff2', i, y, 1, h); px('#0005', i + w - 2, y, 1, h); px('#0004', i, y, w - 1, 1);
-      px('#b8963f', i, y + 4, w - 1, 1); if (r(2)) px('#b8963f', i, y + 6, w - 1, 1); px('#b8963f', i, 36, w - 1, 1);
-      for (let n = 0; n < 5; n++) px('#0002', i + r(w - 1), y + 8 + r(h - 12), 1, 2);
-    }
-    i += w;
-  }
-});
-const bois = texture(16, 16, (px, r) => { planches(px, r, 16, 0, 16); for (const y of [3, 7, 11, 15]) px('#6d5230', 0, y, 16, 1); for (const [a, b] of [[4, 0], [12, 4], [7, 8], [14, 12]]) px('#6d5230', a, b, 1, 3); });
-$('biblio').style.setProperty('--mur', mur); $('biblio').style.setProperty('--pl', bois);
-let ouverture = false;
-$('shelf').onclick = async e => {
-  const a = e.target.closest('a');
-  if (!a || e.ctrlKey || e.metaKey || e.shiftKey || matchMedia('(prefers-reduced-motion:reduce)').matches || !a.animate) return;
-  e.preventDefault(); if (ouverture) return; ouverture = true;
-  const box = a.parentNode, livre = a.nextElementSibling, deja = getComputedStyle(livre).visibility === 'visible' && e.detail && matchMedia('(hover:hover)').matches;
-  box.classList.add('sorti'); // le livre sort et s'ouvre, puis sa page remplit l'écran
-  await new Promise(f => setTimeout(f, deja ? 260 : 640));
-  const r = livre.getBoundingClientRect(), o = $('ouvre');
-  Object.assign(o.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }); o.hidden = false;
-  await o.animate([{ transform: 'none', opacity: .2 }, { opacity: 1, offset: .3 }, { transform: `translate(${-r.left}px,${-r.top}px) scale(${innerWidth / r.width},${innerHeight / r.height})`, opacity: 1 }], { duration: 340, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {});
-  location.hash = a.hash; route(false); box.classList.remove('sorti');
-  await o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).finished.catch(() => {});
-  o.hidden = true; o.getAnimations().forEach(x => x.cancel()); ouverture = false;
-};
 
 /* ---------- Navigation ---------- */
 let cur = null, tab = 'fiches', edit = null;
@@ -183,9 +161,12 @@ function draw() {
   const v = view(), plan = rows('plan').sort((a, b) => a.d < b.d ? -1 : 1), next = plan.filter(e => e.d >= day());
   if (v === 'accueil') {
     const n = dues().length; drawPosts($('posts'));
-    if (!ouverture) $('shelf').innerHTML = MATIERES.map(m => { const d = ready ? dues(m.id).length : 0, n = m.chapitres.length; return `<div class="case" style="--c:${m.c}"><a class="livre" href="#${m.id}" aria-label="${esc(m.nom)}${n ? `, ${d} à revoir` : ', à remplir'}"><b${m.nom.length > 24 ? ' class="long"' : ''}>${esc(m.nom)}</b><i>${d || ''}</i></a><div class="ouvert" aria-hidden="true"><span>${cesure(m.nom)}</span><span>${n ? pl(n, 'chapitre') + '\n\n' + d + ' à revoir' : 'À remplir'}</span></div></div>`; }).join('');
-    $('next').innerHTML = next.filter(e => !e.ok).slice(0, 4).map(e => `<li style="--c:${M[e.m]?.c}"><span class="dot"></span><div>${esc(e.t)} : ${esc(M[e.m]?.nom)}<small>${esc(long(e.d))}</small></div><span class="j">${when(e.d)}</span></li>`).join('') || '<li><div>Aucune date pour le moment. <a href="#planning">Ajoute tes partiels</a> pour voir le compte à rebours.</div></li>';
-    $('due').textContent = n ? pl(n, 'carte') + ' à revoir, toutes matières confondues.' : cards().length ? 'Tout est à jour pour aujourd\'hui.' : 'Pas encore de cartes. Ouvre un livre pour en créer.';
+    const html = MATIERES.map(m => { const d = ready ? dues(m.id).length : 0, n = m.chapitres.length; return `<a href="#${m.id}" data-m="${m.id}" style="--c:${m.c}" aria-label="${esc(m.nom)}, ${n ? d + ' à revoir' : 'pas encore de cours'}">${d ? `<span class="n">${d}</span>` : ''}<span class="fin">${esc(m.court || m.nom)}</span><span class="large"><b>${esc(m.nom)}</b>${n ? pl(n, 'chapitre') + '<br>' + pl(cards(m.id).length, 'carte') + '<br>' + pl(m.chapitres.reduce((t, c) => t + c.qcm.length, 0), 'question') + ' de QCM' : 'Pas encore de cours'}</span></a>`; }).join('');
+    if ($('shelf').dataset.h !== html) { $('shelf').innerHTML = html; $('shelf').dataset.h = html; deplie(actif); }
+    const j0 = inDays(EXAMENS.debut), j1 = inDays(EXAMENS.fin);
+    $('rebours').textContent = j1 < 0 ? '' : j0 > 0 ? `Partiels dans ${pl(j0, 'jour')}` : 'Partiels en cours';
+    $('next').innerHTML = next.filter(e => !e.ok).slice(0, 4).map(e => `<li style="--c:${M[e.m]?.c}"><span class="dot"></span><div>${esc(e.t)} : ${esc(M[e.m]?.nom)}<small>${esc(long(e.d))}</small></div><span class="j">${when(e.d)}</span></li>`).join('') || `<li><div>Période d'examens : du ${long(EXAMENS.debut)} au ${long(EXAMENS.fin)}, d'après le calendrier de Dauphine. <a href="#planning">Ajoute tes dates exactes</a>.</div></li>`;
+    $('due').textContent = n ? pl(n, 'carte') + ' à revoir, toutes matières confondues.' : cards().length ? 'Tout est à jour pour aujourd\'hui.' : 'Pas encore de cartes. Ouvre une matière pour en créer.';
     $('go').hidden = !n;
   }
   if (v === 'matiere') {
@@ -222,13 +203,14 @@ function begin() {
 function show() {
   const C = $('card'), a = $('acts');
   if (!S) { C.innerHTML = ''; a.innerHTML = ''; return; }
-  const n = S.list.length;
+  const n = S.list.length, k = [S.mode, S.i, S.open].join();
+  C.classList.remove('neuf'); if (C.dataset.k !== k) { C.dataset.k = k; void C.offsetWidth; C.classList.add('neuf'); }
   C.style.setProperty('--c', M[$('rm').value]?.c || 'var(--act)');
   if (S.i >= n) {
     $('prog').textContent = '';
     const has = cards($('rm').value).filter(c => !$('rch').value || c.ci === $('rch').value).length;
     C.innerHTML = `<p class="q">${n ? S.mode === 'qcm' ? `Score : ${S.good} sur ${n}` : 'Session terminée' : S.mode === 'qcm' ? 'Pas encore assez de cartes pour un QCM' : has ? "Tout est à jour pour aujourd'hui" : 'Aucune carte ici pour le moment'}</p>` +
-      (n ? '' : `<p>${S.mode === 'qcm' ? 'Il faut au moins 4 cartes avec des réponses différentes dans une même matière.' : has ? 'Tu peux quand même revoir toutes les cartes.' : 'Ouvre un livre depuis l\'accueil, puis l\'onglet Cartes.'}</p>`);
+      (n ? '' : `<p>${S.mode === 'qcm' ? 'Il faut au moins 4 cartes avec des réponses différentes dans une même matière.' : has ? 'Tu peux quand même revoir toutes les cartes.' : 'Ouvre une matière depuis l\'accueil, puis l\'onglet Cartes.'}</p>`);
     a.innerHTML = n ? '<button data-a="again">Recommencer</button>' : has && S.mode === 'due' ? '<button data-a="all">Revoir toutes les cartes</button>' : ''; return;
   }
   $('prog').textContent = `${S.mode === 'qcm' ? 'Question' : 'Carte'} ${S.i + 1} sur ${n}`;
@@ -311,7 +293,7 @@ const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ f: Object.fromEntries(F.map(i => [i, $(i).value])), S, tab, edit }));
 function run(d) {
   if (d?.f) { for (const i of F) if (d.f[i] != null) { $(i).value = d.f[i]; if (i === 'rm') chapters(); } S = d.S; tab = d.tab || tab; edit = d.edit; if (edit) { $('ftitre').textContent = 'Modifier la carte'; $('cancel').hidden = false; } }
-  lock(); route(true); addEventListener('hashchange', () => route(false));
+  lock(); route(true); addEventListener('hashchange', () => anime(() => route(false)));
   boot();
 }
 hot?.ready ? hot.ready(run) : run(hot?.data);

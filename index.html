@@ -1,16 +1,17 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
 <title>Révisions LSO S1</title>
-<meta name="claude:search" content="Site de révisions pour une première année de licence, semestre 1. Une bibliothèque en blocs façon jeu vidéo : on tire un livre pour ouvrir une matière, avec fiches, cartes question-réponse, QCM, notes et post-it pense-bêtes. On y révise avec répétition espacée et on y tient le planning des partiels. Autres noms : flashcards, fiches de révision, quiz.">
+<meta name="claude:search" content="Site de révisions pour une première année de licence, semestre 1. Un éventail de panneaux colorés, un par matière, ouvre un espace, avec fiches, cartes question-réponse, QCM, notes et post-it pense-bêtes. On y révise avec répétition espacée et on y tient le planning des partiels. Autres noms : flashcards, fiches de révision, quiz.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@600;700&family=Jersey+10&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@600;700&display=swap">
 <link rel="stylesheet" href="style.css"></head><body>
 <header><nav aria-label="Principal"><a href="#accueil">Accueil</a><a href="#reviser">Réviser</a><a href="#planning">Planning</a></nav></header>
 <main>
 <p id="etat" role="status">Chargement de tes données…</p>
 
 <section id="accueil">
-  <div id="biblio"><div class="haut"><h1>Révisions LSO, semestre 1</h1><p>Prends un livre.</p></div><div id="shelf"></div></div>
+  <div class="titre"><h1>Révisions LSO, semestre 1</h1><p id="rebours"></p></div>
+  <div id="shelf"></div>
   <div><div class="tete"><h2>Pense-bêtes</h2><button class="alt" data-post>Ajouter un post-it</button></div><div class="posts" id="posts"></div></div>
   <div class="two">
     <div class="pan"><h2>Prochaines échéances</h2><ul id="next"></ul></div>
@@ -56,7 +57,6 @@
   </div>
 </section>
 </main>
-<div id="ouvre" aria-hidden="true" hidden></div>
 <div id="toast" role="status" hidden><span id="tmsg"></span><button class="mini" id="undo">Annuler</button></div>
 <script src="cours.js"></script>
 <script src="cours/comptabilite.js"></script><script src="cours/enjeux-ethiques.js"></script><script src="cours/excel-vba.js"></script><script src="cours/macroeconomie.js"></script><script src="cours/sociologie.js"></script><script src="cours/anglais.js"></script>
