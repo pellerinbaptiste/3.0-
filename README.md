@@ -1,6 +1,6 @@
 # Révisions LSO S1
 
-Site de révisions : un espace par matière (fiches, cartes, notes), QCM et planning.
+Site de révisions : un espace par matière (fiches, cartes, notes, post-it), QCM et planning.
 
 - Ouvrir `index.html` dans un navigateur, rien à installer.
-- Les cours se complètent dans `cours.js`.
+- `cours.js` liste les matières ; le contenu de chacune est dans `cours/<matière>.js`.

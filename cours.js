@@ -1,5 +1,5 @@
-// Contenu des matières. C'est le seul fichier à compléter quand de nouveaux cours arrivent.
-// chapitres : { id, titre, fiche (HTML), cartes: [{ id, q, r }], qcm: [{ q, choix: [], bonne: 0, expl }] }
+// Liste des matières. Le contenu de chacune est dans cours/<id>.js, sous la forme :
+// ajoute('<id>', [{ id, titre, fiche (HTML), cartes: [{ id, q, r }], qcm: [{ q, choix: [], bonne: 0, expl }] }]);
 // Ne jamais changer l'id d'une carte existante : la progression y est attachée.
 const A = 'https://claude.ai/artifact/';
 const MATIERES = [
@@ -19,6 +19,7 @@ const MATIERES = [
   { id: 'macroeconomie', nom: 'Macroéconomie', c: '#b8440a', chapitres: [], pages: [
     ['Macroéconomie', A + 'MT1fHKbiV7CRwQhCfhKgDi'],
     ['Dossier 2 : opérations sur les produits', A + 'PyrZMeE7eV6y2mQnNP17UZ'],
+    ['Cas Dauphinois : corrigé des 5 exercices', A + 'Ad7jbgv1aWseVf6PZ8ftLf'],
     ['Corrigé du TD 3 : le TES', A + 'JC6Zq1LAANMhPTKb2CLpT6'],
     ['Dossier 4 : la séquence des comptes', A + 'DKLbJ3fngjrC9iwHNQxJbW']] },
   { id: 'maths', nom: 'Maths', c: '#26215f', chapitres: [], pages: [] },
@@ -31,4 +32,9 @@ const MATIERES = [
   { id: 'enjeux-ecologiques', nom: 'Enjeux écologiques', c: '#4d6b12', chapitres: [], pages: [] },
   { id: 'anglais', nom: 'Anglais', c: '#5b4636', chapitres: [], pages: [
     ["Vocabulaire d'anglais", A + '4PEZEGYac33zJ6XG3ayZdS']] }
+];
+const ajoute = (id, chapitres) => MATIERES.find(m => m.id === id).chapitres.push(...chapitres);
+// Post-it collés d'avance. Une fois modifiés ou retirés sur le site, c'est la version de l'élève qui compte.
+const POSTITS = [
+  { id: 'post_macro1', m: 'macroeconomie', txt: 'Envoyer le dossier 1 à Claude.' }
 ];

@@ -1,17 +1,17 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
 <title>Révisions LSO S1</title>
-<meta name="claude:search" content="Site de révisions pour une première année de licence, semestre 1. Une étagère de classeurs colorés ouvre un espace par matière avec fiches, cartes question-réponse, QCM et notes. On y révise avec répétition espacée et on y tient le planning des partiels. Autres noms : flashcards, fiches de révision, quiz.">
+<meta name="claude:search" content="Site de révisions pour une première année de licence, semestre 1. Une bibliothèque en blocs façon jeu vidéo : on tire un livre pour ouvrir une matière, avec fiches, cartes question-réponse, QCM, notes et post-it pense-bêtes. On y révise avec répétition espacée et on y tient le planning des partiels. Autres noms : flashcards, fiches de révision, quiz.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@600;700&family=Jersey+10&display=swap">
 <link rel="stylesheet" href="style.css"></head><body>
 <header><nav aria-label="Principal"><a href="#accueil">Accueil</a><a href="#reviser">Réviser</a><a href="#planning">Planning</a></nav></header>
 <main>
 <p id="etat" role="status">Chargement de tes données…</p>
 
 <section id="accueil">
-  <h1>Révisions LSO, semestre 1</h1>
-  <div><div id="shelf"></div><div class="plank"></div></div>
+  <div id="biblio"><div class="haut"><h1>Révisions LSO, semestre 1</h1><p>Prends un livre.</p></div><div id="shelf"></div></div>
+  <div><div class="tete"><h2>Pense-bêtes</h2><button class="alt" data-post>Ajouter un post-it</button></div><div class="posts" id="posts"></div></div>
   <div class="two">
     <div class="pan"><h2>Prochaines échéances</h2><ul id="next"></ul></div>
     <div class="pan"><h2>À revoir aujourd'hui</h2><p id="due"></p><button id="go">Commencer</button></div>
@@ -19,9 +19,10 @@
 </section>
 
 <section id="matiere" hidden>
-  <div id="band"><h1 id="mnom"></h1><p id="minfo"></p><div class="row"><button id="mcartes">Réviser les cartes</button><button id="mqcm">Lancer un QCM</button></div></div>
+  <div id="band"><h1 id="mnom"></h1><p id="minfo"></p><div class="row"><button id="mcartes">Réviser les cartes</button><button id="mqcm">Lancer un QCM</button><button data-post>Ajouter un post-it</button></div></div>
+  <div class="posts" id="mposts"></div>
   <div id="tabs" role="group" aria-label="Contenu de la matière"></div>
-  <div id="t-fiches" class="two"><div class="pan"><h2>Chapitres</h2><div id="chaps"></div></div><div class="pan" id="pagesbox"><h2>Tes pages Claude</h2><ul id="pages"></ul></div></div>
+  <div id="t-fiches"><div class="pan"><h2>Chapitres</h2><div id="chaps"></div></div><div class="pan" id="pagesbox" style="margin-top:22px"><h2>Tes pages Claude</h2><ul id="pages"></ul></div></div>
   <div id="t-cartes" class="two">
     <form class="pan" id="fcarte"><h2 id="ftitre">Ajouter une carte</h2>
       <label>Question<textarea id="cq" rows="2" required></textarea></label>
@@ -36,7 +37,7 @@
 
 <section id="reviser" hidden>
   <h1>Réviser</h1>
-  <div class="two"><label>Matière<select id="rm"></select></label><label>Mode<select id="rmode"><option value="due">Cartes à revoir aujourd'hui</option><option value="all">Toutes les cartes</option><option value="qcm">QCM</option></select></label></div>
+  <div class="two"><label>Matière<select id="rm"></select></label><label>Chapitre<select id="rch"></select></label><label>Mode<select id="rmode"><option value="due">Cartes à revoir aujourd'hui</option><option value="all">Toutes les cartes</option><option value="qcm">QCM</option></select></label></div>
   <p id="prog" role="status"></p>
   <div id="card"></div>
   <div class="row" id="acts"></div>
@@ -55,6 +56,9 @@
   </div>
 </section>
 </main>
+<div id="ouvre" aria-hidden="true" hidden></div>
 <div id="toast" role="status" hidden><span id="tmsg"></span><button class="mini" id="undo">Annuler</button></div>
-<script src="cours.js"></script><script src="app.js"></script>
+<script src="cours.js"></script>
+<script src="cours/comptabilite.js"></script><script src="cours/enjeux-ethiques.js"></script><script src="cours/excel-vba.js"></script><script src="cours/macroeconomie.js"></script><script src="cours/sociologie.js"></script><script src="cours/anglais.js"></script>
+<script src="app.js"></script>
 </body></html>
