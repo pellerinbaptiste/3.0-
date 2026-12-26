@@ -1,17 +1,17 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
 <title>Révisions LSO S1</title>
-<meta name="claude:search" content="Site de révisions pour une première année de licence, semestre 1. Un éventail de panneaux colorés, un par matière, ouvre un espace, avec fiches, cartes question-réponse, QCM, notes et post-it pense-bêtes. On y révise avec répétition espacée et on y tient le planning des partiels. Autres noms : flashcards, fiches de révision, quiz.">
+<meta name="claude:search" content="Site de révisions pour une première année de licence, semestre 1. Une grille de tuiles aux dessins animés, une par matière, ouvre un espace, avec cours en couleur, exercices interactifs, annales corrigées, dépôt de fichiers et post-it pense-bêtes. On y révise avec répétition espacée et on y tient le planning des partiels. Autres noms : flashcards, fiches de révision, quiz.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Funnel+Display:wght@600;700&display=swap">
 <link rel="stylesheet" href="style.css"></head><body>
 <header><nav aria-label="Principal"><a href="#accueil">Accueil</a><a href="#reviser">Réviser</a><a href="#planning">Planning</a></nav></header>
 <main>
 <p id="etat" role="status">Chargement de tes données…</p>
 
 <section id="accueil">
-  <div class="titre"><h1>Révisions LSO, semestre 1</h1><p id="rebours"></p></div>
-  <div id="shelf"></div>
+  <div class="haut"><h1>Révisions LSO semestre&nbsp;1</h1><div id="compte"><b id="jours"></b><p id="rebours"></p><div id="frise" aria-hidden="true"></div></div></div>
+  <div id="shelf" role="navigation" aria-label="Matières"></div>
   <div><div class="tete"><h2>Pense-bêtes</h2><button class="alt" data-post>Ajouter un post-it</button></div><div class="posts" id="posts"></div></div>
   <div class="two">
     <div class="pan"><h2>Prochaines échéances</h2><ul id="next"></ul></div>
@@ -20,20 +20,58 @@
 </section>
 
 <section id="matiere" hidden>
-  <div id="band"><h1 id="mnom"></h1><p id="minfo"></p><div class="row"><button id="mcartes">Réviser les cartes</button><button id="mqcm">Lancer un QCM</button><button data-post>Ajouter un post-it</button></div></div>
+  <div id="band"><canvas id="motif" aria-hidden="true"></canvas><h1 id="mnom"></h1><p id="minfo"></p><div class="row"><button id="mcartes">Réviser les cartes</button><button id="mqcm">Lancer un QCM</button><button data-post>Ajouter un post-it</button></div></div>
   <div class="posts" id="mposts"></div>
-  <div id="tabs" role="group" aria-label="Contenu de la matière"></div>
-  <div id="t-fiches"><div class="pan"><h2>Chapitres</h2><div id="chaps"></div></div><div class="pan" id="pagesbox" style="margin-top:22px"><h2>Tes pages Claude</h2><ul id="pages"></ul></div></div>
-  <div id="t-cartes" class="two">
-    <form class="pan" id="fcarte"><h2 id="ftitre">Ajouter une carte</h2>
-      <label>Question<textarea id="cq" rows="2" required></textarea></label>
-      <label>Réponse<textarea id="cr" rows="3" required></textarea></label>
-      <div class="row"><button>Enregistrer</button><button type="button" class="alt" id="cancel" hidden>Annuler</button></div>
-      <details><summary>Ajouter plusieurs cartes d'un coup</summary><label>Une carte par ligne : question ; réponse<textarea id="bulk" rows="5"></textarea></label><button type="button" id="bulkgo" style="margin-top:10px">Ajouter ces cartes</button></details>
-    </form>
-    <div class="pan"><h2>Cartes de la matière</h2><label>Rechercher<input id="find" type="search"></label><ul id="cards"></ul></div>
+  <div id="tabs" role="group" aria-label="Parties de la matière"></div>
+
+  <div id="t-cours">
+    <div class="bascule" id="cvue" role="group" aria-label="Affichage du cours"><button data-cv="fiches" aria-pressed="true">Fiches</button><button data-cv="fichiers" aria-pressed="false">Mes fichiers</button></div>
+    <div class="cote" id="cgrille">
+      <aside class="pan" id="cfichiers"><h2>Mes fichiers</h2><ul class="fich" id="flcours"></ul></aside>
+      <div id="chaps"></div>
+    </div>
   </div>
-  <div id="t-notes" class="pan"><label>Notes personnelles<textarea id="note" rows="14"></textarea></label><small id="nstat" role="status">Enregistrement automatique.</small></div>
+
+  <div id="t-exos">
+    <div class="pan" id="jeu" hidden></div>
+    <div id="exliste">
+      <h2>S'entraîner</h2><div class="ateliers" id="ateliers"></div>
+      <div class="pan esp"><h2>Mes exercices</h2><ul class="fich" id="flexos"></ul></div>
+      <details class="pan esp" id="dcartes"><summary>Gérer mes cartes</summary><div class="two">
+        <form id="fcarte"><h3 id="ftitre">Ajouter une carte</h3>
+          <label>Question<textarea id="cq" rows="2" required></textarea></label>
+          <label>Réponse<textarea id="cr" rows="3" required></textarea></label>
+          <div class="row"><button>Enregistrer</button><button type="button" class="alt" id="cancel" hidden>Annuler</button></div>
+          <details><summary>Ajouter plusieurs cartes d'un coup</summary><label>Une carte par ligne : question ; réponse<textarea id="bulk" rows="5"></textarea></label><button type="button" id="bulkgo" style="margin-top:10px">Ajouter ces cartes</button></details>
+        </form>
+        <div><h3>Cartes de la matière</h3><label>Rechercher<input id="find" type="search"></label><ul id="cards"></ul></div>
+      </div></details>
+    </div>
+  </div>
+
+  <div id="t-annales"><div id="annales"></div></div>
+
+  <div id="t-ajouter" class="two">
+    <form class="pan" id="fajout"><h2>Ajouter des fichiers</h2>
+      <label>C'est pour<select id="acat"><option value="cours">Le cours</option><option value="exo">Les exercices</option><option value="annale">Les annales</option></select></label>
+      <label class="depot" id="depot"><input type="file" id="afile" multiple accept=".pdf,.txt,.md,.csv,image/*"><b id="dtitre">Choisir des fichiers</b><span id="dtexte">PDF, photos ou texte, 32 Mo au plus. Pour un Word ou un PowerPoint, exporte-le d'abord en PDF.</span></label>
+      <label>Ou un lien (Drive, page Claude…)<input id="alien" type="url" placeholder="https://"></label>
+      <label>Précision pour Claude (facultatif)<input id="amot" placeholder="Chapitre 3, séance du 12 octobre"></label>
+      <button id="abtn">Ajouter</button><p id="astat" role="status"></p>
+    </form>
+    <div>
+      <div class="pan"><h2>Fichiers ajoutés</h2><ul class="fich" id="flajout"></ul><p class="aide">Ensuite, retourne dans la conversation avec Claude et écris « mets à jour le site ». Claude lit les fichiers en attente et complète le cours.</p></div>
+      <div class="pan esp"><label>Notes personnelles<textarea id="note" rows="9"></textarea></label><small id="nstat" role="status">Enregistrement automatique.</small></div>
+    </div>
+  </div>
+</section>
+
+<section id="lecteur" hidden>
+  <div class="lhaut"><a id="lretour" href="#"></a><h1 id="ltitre"></h1><div class="lbar"><div class="jauge"><i id="ljauge"></i></div><span id="lprog"></span></div></div>
+  <div class="cote" id="lgrille">
+    <nav class="plan" id="lplan" aria-label="Sections du chapitre"></nav>
+    <article id="lcorps"></article>
+  </div>
 </section>
 
 <section id="reviser" hidden>
@@ -59,6 +97,10 @@
 </main>
 <div id="toast" role="status" hidden><span id="tmsg"></span><button class="mini" id="undo">Annuler</button></div>
 <script src="cours.js"></script>
-<script src="cours/comptabilite.js"></script><script src="cours/enjeux-ethiques.js"></script><script src="cours/excel-vba.js"></script><script src="cours/macroeconomie.js"></script><script src="cours/sociologie.js"></script><script src="cours/anglais.js"></script>
+<script src="cours/culture-economique.js" onerror="this.remove()"></script><script src="cours/droit.js" onerror="this.remove()"></script><script src="cours/gestion.js" onerror="this.remove()"></script>
+<script src="cours/comptabilite.js"></script><script src="cours/enjeux-ethiques.js"></script><script src="cours/excel-vba.js"></script><script src="cours/macroeconomie.js"></script><script src="cours/maths.js"></script><script src="cours/microeconomie.js"></script><script src="cours/sociologie.js"></script><script src="cours/enjeux-ecologiques.js"></script><script src="cours/anglais.js"></script>
+<script src="fichiers.js" onerror="this.remove()"></script>
+<script src="ateliers.js"></script><script src="jeux.js"></script>
+<script src="motifs.js"></script>
 <script src="app.js"></script>
 </body></html>

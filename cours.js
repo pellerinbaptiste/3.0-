@@ -40,3 +40,8 @@ const POSTITS = [
 ];
 // Période d'examens de L1 LSO, d'après le calendrier pédagogique 2026-2027.
 const EXAMENS = { debut: '2027-01-04', fin: '2027-01-16' };
+
+// Chapitres qui sont des exercices corrigés : affichés dans Exercices et non dans Cours.
+const EXERCICES = { comptabilite: ['cas'], 'excel-vba': ['tp'], macroeconomie: ['td3', 'dauphinois'] };
+// Pages Claude qui sont des exercices, reconnues à leur titre.
+const PAGE_EXO = /corrigé|QCM/i;
