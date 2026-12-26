@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Révisions LSO S1</title>
+<meta name="claude:search" content="Site de révisions pour une première année de licence, semestre 1. Une étagère de classeurs colorés ouvre un espace par matière avec fiches, cartes question-réponse, QCM et notes. On y révise avec répétition espacée et on y tient le planning des partiels. Autres noms : flashcards, fiches de révision, quiz.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@600;700&display=swap">
+<link rel="stylesheet" href="style.css"></head><body>
+<header><nav aria-label="Principal"><a href="#accueil">Accueil</a><a href="#reviser">Réviser</a><a href="#planning">Planning</a></nav></header>
+<main>
+<p id="etat" role="status">Chargement de tes données…</p>
+
+<section id="accueil">
+  <h1>Révisions LSO, semestre 1</h1>
+  <div><div id="shelf"></div><div class="plank"></div></div>
+  <div class="two">
+    <div class="pan"><h2>Prochaines échéances</h2><ul id="next"></ul></div>
+    <div class="pan"><h2>À revoir aujourd'hui</h2><p id="due"></p><button id="go">Commencer</button></div>
+  </div>
+</section>
+
+<section id="matiere" hidden>
+  <div id="band"><h1 id="mnom"></h1><p id="minfo"></p><div class="row"><button id="mcartes">Réviser les cartes</button><button id="mqcm">Lancer un QCM</button></div></div>
+  <div id="tabs" role="group" aria-label="Contenu de la matière"></div>
+  <div id="t-fiches" class="two"><div class="pan"><h2>Chapitres</h2><div id="chaps"></div></div><div class="pan" id="pagesbox"><h2>Tes pages Claude</h2><ul id="pages"></ul></div></div>
+  <div id="t-cartes" class="two">
+    <form class="pan" id="fcarte"><h2 id="ftitre">Ajouter une carte</h2>
+      <label>Question<textarea id="cq" rows="2" required></textarea></label>
+      <label>Réponse<textarea id="cr" rows="3" required></textarea></label>
+      <div class="row"><button>Enregistrer</button><button type="button" class="alt" id="cancel" hidden>Annuler</button></div>
+      <details><summary>Ajouter plusieurs cartes d'un coup</summary><label>Une carte par ligne : question ; réponse<textarea id="bulk" rows="5"></textarea></label><button type="button" id="bulkgo" style="margin-top:10px">Ajouter ces cartes</button></details>
+    </form>
+    <div class="pan"><h2>Cartes de la matière</h2><label>Rechercher<input id="find" type="search"></label><ul id="cards"></ul></div>
+  </div>
+  <div id="t-notes" class="pan"><label>Notes personnelles<textarea id="note" rows="14"></textarea></label><small id="nstat" role="status">Enregistrement automatique.</small></div>
+</section>
+
+<section id="reviser" hidden>
+  <h1>Réviser</h1>
+  <div class="two"><label>Matière<select id="rm"></select></label><label>Mode<select id="rmode"><option value="due">Cartes à revoir aujourd'hui</option><option value="all">Toutes les cartes</option><option value="qcm">QCM</option></select></label></div>
+  <p id="prog" role="status"></p>
+  <div id="card"></div>
+  <div class="row" id="acts"></div>
+</section>
+
+<section id="planning" hidden>
+  <h1>Planning</h1>
+  <div class="two">
+    <form class="pan" id="fplan"><h2>Ajouter une échéance</h2>
+      <label>Type<select id="pt"><option>Partiel</option><option>Contrôle</option><option>Devoir à rendre</option><option>Révision</option></select></label>
+      <label>Matière<select id="pm"></select></label>
+      <label>Date<input id="pd" type="date" required></label>
+      <label>Détail (facultatif)<input id="px" placeholder="Chapitres 1 à 4, salle, durée"></label>
+      <button>Ajouter</button></form>
+    <div class="pan"><h2>À venir</h2><ul id="plan"></ul><details id="olds"><summary>Passées</summary><ul id="old"></ul></details></div>
+  </div>
+</section>
+</main>
+<div id="toast" role="status" hidden><span id="tmsg"></span><button class="mini" id="undo">Annuler</button></div>
+<script src="cours.js"></script><script src="app.js"></script>
+</body></html>

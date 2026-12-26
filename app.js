@@ -1,0 +1,225 @@
+{
+const $ = i => document.getElementById(i);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const M = Object.fromEntries(MATIERES.map(m => [m.id, m]));
+const day = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
+const asDate = s => { const [y, m, d] = s.split('-'); return new Date(y, m - 1, d); };
+const inDays = s => Math.round((asDate(s) - asDate(day())) / 864e5);
+const when = s => { const n = inDays(s); return n === 0 ? "Aujourd'hui" : n === 1 ? 'Demain' : n > 0 ? 'J-' + n : 'Passé'; };
+const long = s => asDate(s).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pl = (n, s) => n + ' ' + s + (n > 1 ? 's' : '');
+
+/* ---------- Données : base privée sur Claude, sinon stockage du navigateur ---------- */
+let D = {}, ready = false, remote = null;
+const KEY = 'revisions-lso', wait = new Map(), chain = new Map();
+const local = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); return true; } catch { return false; } };
+function put(id, o) { // o = null supprime
+  if (o) D[id] = o; else delete D[id];
+  if (!remote) { if (!local()) state("Ton navigateur bloque l'enregistrement : les ajouts seront perdus en fermant la page."); draw(); return; }
+  const mark = {}; wait.set(id, { o, mark });
+  const ref = remote.db.doc(remote.path + '/' + id);
+  const p = (chain.get(id) || Promise.resolve()).then(() => o ? ref.set(o) : ref.delete())
+    .then(() => { if (wait.get(id)?.mark === mark) wait.delete(id); })
+    .catch(() => state("Un enregistrement a échoué. Vérifie ta connexion, puis recommence la dernière action."));
+  chain.set(id, p); draw();
+}
+function state(t) { $('etat').textContent = t; $('etat').hidden = !t; }
+function opened() { ready = true; lock(); state(""); view() === "reviser" && !S ? begin() : draw(); }
+const lock = () => document.querySelectorAll('form button,#note,#bulkgo,#go,#mcartes,#mqcm').forEach(b => b.disabled = !ready);
+async function boot() {
+  const slow = setTimeout(() => state('La connexion est lente. Tes données arrivent, les ajouts sont en pause.'), 10000);
+  try {
+    if (window.claude?.use) {
+      const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+      const id = db && user && await user.id();
+      if (id) {
+        remote = { db, path: 'data/users/' + id };
+        db.collection(remote.path).onSnapshot(s => {
+          if (!ready && s.metadata?.fromCache) return;
+          clearTimeout(slow);
+          const n = {}; s.docs.forEach(d => n[d.id] = d.data());
+          wait.forEach((w, k) => { if (w.o) n[k] = w.o; else delete n[k]; });
+          D = n; ready ? draw() : opened();
+        }, () => { clearTimeout(slow); state('Impossible de lire tes données. Recharge la page.'); });
+        return;
+      }
+    }
+    try { D = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+    clearTimeout(slow); opened();
+    if (window.claude) state("Données gardées dans ce navigateur uniquement.");
+  } catch { clearTimeout(slow); state('Impossible de lire tes données. Recharge la page.'); }
+}
+let last = {};
+function toast(t, undo) { $('tmsg').textContent = t; $('undo').hidden = !undo; last.undo = undo; $('toast').hidden = false; clearTimeout(last.t); last.t = setTimeout(() => $('toast').hidden = true, 6000); }
+$('undo').onclick = () => { last.undo?.(); $('toast').hidden = true; };
+function remove(id, t) { const o = D[id]; put(id, null); toast(t, () => put(id, o)); }
+
+/* ---------- Lecture ---------- */
+const rows = k => Object.entries(D).filter(([, o]) => o.k === k).map(([id, o]) => ({ id, ...o }));
+const cards = m => [
+  ...MATIERES.flatMap(x => x.chapitres.flatMap(c => (c.cartes || []).map(k => ({ ...k, m: x.id, ch: c.titre })))),
+  ...rows('carte').map(c => ({ ...c, mine: true }))
+].filter(c => M[c.m] && (!m || c.m === m));
+const prog = id => D['p_' + id] || { lvl: 0, due: '' };
+const isDue = c => prog(c.id).due <= day();
+function qcm(m) {
+  const own = MATIERES.filter(x => !m || x.id === m).flatMap(x => x.chapitres.flatMap(c => (c.qcm || []).map(q => ({ m: x.id, q: q.q, bon: q.choix[q.bonne], choix: mix(q.choix), expl: q.expl }))));
+  const made = cards(m).map(c => {
+    const o = [...new Set(cards(c.m).map(x => x.r))].filter(r => r !== c.r);
+    return o.length < 3 ? null : { m: c.m, q: c.q, bon: c.r, choix: mix([c.r, ...mix(o).slice(0, 3)]) };
+  }).filter(Boolean);
+  return mix([...own, ...made]).slice(0, 20);
+}
+
+/* ---------- Navigation ---------- */
+let cur = null, tab = 'fiches', edit = null;
+const view = () => { const h = location.hash.slice(1); return M[h] ? 'matiere' : ['reviser', 'planning'].includes(h) ? h : 'accueil'; };
+function route(first) {
+  const v = view(), h = location.hash.slice(1);
+  if (cur !== (M[h] ? h : null)) { flushNote(); if (!first) stopEdit(); }
+  cur = M[h] ? h : null;
+  for (const s of ['accueil', 'matiere', 'reviser', 'planning']) $(s).hidden = s !== v;
+  document.querySelectorAll('nav a').forEach(a => a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  if (v === 'reviser' && !S) begin(); else draw();
+  if (first !== true) scrollTo(0, 0);
+}
+
+/* ---------- Affichage ---------- */
+function planRow(e) {
+  return `<li style="--c:${M[e.m]?.c || '#777'}"><input type="checkbox" data-ok="${esc(e.id)}" aria-label="Marquer comme fait" ${e.ok ? 'checked' : ''}><span class="dot"></span><div class="${e.ok ? 'done' : ''}">${esc(e.t)} : ${esc(M[e.m]?.nom)}<small>${esc(long(e.d))}${e.x ? ', ' + esc(e.x) : ''}</small></div><span class="j">${when(e.d)}</span><button class="mini" data-del="${esc(e.id)}">Supprimer</button></li>`;
+}
+function draw() {
+  const v = view(), plan = rows('plan').sort((a, b) => a.d < b.d ? -1 : 1), next = plan.filter(e => e.d >= day());
+  if (v === 'accueil') {
+    const n = cards().filter(isDue).length;
+    $('shelf').innerHTML = MATIERES.map(m => { const d = cards(m.id).filter(isDue).length; return `<a href="#${m.id}" style="--c:${m.c}" aria-label="${esc(m.nom)}, ${d} à revoir"><b>${esc(m.nom)}</b><i class="${d ? '' : 'no'}">${d || ''}</i></a>`; }).join('');
+    $('next').innerHTML = next.filter(e => !e.ok).slice(0, 4).map(e => `<li style="--c:${M[e.m]?.c}"><span class="dot"></span><div>${esc(e.t)} : ${esc(M[e.m]?.nom)}<small>${esc(long(e.d))}</small></div><span class="j">${when(e.d)}</span></li>`).join('') || '<li><div>Aucune date pour le moment. <a href="#planning">Ajoute tes partiels</a> pour voir le compte à rebours.</div></li>';
+    $('due').textContent = n ? pl(n, 'carte') + ' à revoir, toutes matières confondues.' : cards().length ? 'Tout est à jour pour aujourd\'hui.' : 'Pas encore de cartes. Ouvre un classeur pour en créer.';
+    $('go').hidden = !n;
+  }
+  if (v === 'matiere') {
+    const m = M[cur], cs = cards(cur), ex = next.find(e => e.m === cur && !e.ok && e.t !== 'Révision');
+    $('band').style.setProperty('--c', m.c); $('mnom').textContent = m.nom;
+    $('minfo').textContent = [pl(m.chapitres.length, 'chapitre'), pl(cs.length, 'carte'), cs.filter(isDue).length + ' à revoir', ex && ex.t + ' ' + long(ex.d) + ' (' + when(ex.d) + ')'].filter(Boolean).join(' · ');
+    $('tabs').innerHTML = [['fiches', 'Fiches'], ['cartes', 'Cartes'], ['notes', 'Notes']].map(([i, t]) => `<button data-tab="${i}" aria-pressed="${i === tab}">${t}</button>`).join('');
+    for (const t of ['fiches', 'cartes', 'notes']) $('t-' + t).hidden = t !== tab;
+    if ($('chaps').dataset.m !== cur) { $('chaps').dataset.m = cur; $('chaps').innerHTML = m.chapitres.map(c => `<details><summary>${esc(c.titre)}</summary>${c.fiche}</details>`).join('') || '<p>Aucune fiche pour l\'instant. Elles apparaîtront ici, chapitre par chapitre, une fois tes cours ajoutés.</p>'; }
+    $('pagesbox').hidden = !m.pages.length;
+    $('pages').innerHTML = m.pages.map(([t, u]) => `<li><div><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></div></li>`).join('');
+    const f = norm($('find').value), l = cs.filter(c => norm(c.q + ' ' + c.r).includes(f));
+    $('cards').innerHTML = l.map(c => `<li><div>${esc(c.q)}<small>${esc(c.r)}</small></div>${c.mine ? `<span><button class="mini" data-edit="${esc(c.id)}">Modifier</button><button class="mini" data-delc="${esc(c.id)}">Supprimer</button></span>` : ''}</li>`).join('') || `<li><div>${cs.length ? 'Aucune carte ne correspond.' : 'Aucune carte dans cette matière.'}</div></li>`;
+    if (document.activeElement !== $('note') && !noteT) $('note').value = D['note_' + cur]?.txt || '';
+  }
+  if (v === 'planning') {
+    $('plan').innerHTML = next.map(planRow).join('') || '<li><div>Rien de prévu. Commence par la date de ton premier partiel.</div></li>';
+    const o = plan.filter(e => e.d < day()).reverse(); $('olds').hidden = !o.length; $('old').innerHTML = o.map(planRow).join('');
+  }
+  if (v === 'reviser') show();
+}
+
+/* ---------- Session de révision ---------- */
+let S = null; // { mode, list, i, open, pick, good }
+function begin() {
+  if (!ready) return;
+  const m = $('rm').value, mode = $('rmode').value;
+  S = { mode, i: 0, good: 0, open: false, pick: null, list: mode === 'qcm' ? qcm(m) : mix(cards(m).filter(c => mode === 'all' || isDue(c))).map(c => c.id) };
+  draw();
+}
+function show() {
+  const C = $('card'), a = $('acts');
+  if (!S) { C.innerHTML = ''; a.innerHTML = ''; return; }
+  const n = S.list.length;
+  C.style.setProperty('--c', M[$('rm').value]?.c || 'var(--act)');
+  if (S.i >= n) {
+    $('prog').textContent = '';
+    const has = cards($('rm').value).length;
+    C.innerHTML = `<p class="q">${n ? S.mode === 'qcm' ? `Score : ${S.good} sur ${n}` : 'Session terminée' : S.mode === 'qcm' ? 'Pas encore assez de cartes pour un QCM' : has ? "Tout est à jour pour aujourd'hui" : 'Aucune carte ici pour le moment'}</p>` +
+      (n ? '' : `<p>${S.mode === 'qcm' ? 'Il faut au moins 4 cartes avec des réponses différentes dans une même matière.' : has ? 'Tu peux quand même revoir toutes les cartes.' : 'Ouvre un classeur depuis l\'accueil, puis l\'onglet Cartes.'}</p>`);
+    a.innerHTML = n ? '<button data-a="again">Recommencer</button>' : has && S.mode === 'due' ? '<button data-a="all">Revoir toutes les cartes</button>' : ''; return;
+  }
+  $('prog').textContent = `${S.mode === 'qcm' ? 'Question' : 'Carte'} ${S.i + 1} sur ${n}`;
+  if (S.mode === 'qcm') {
+    const q = S.list[S.i], p = S.pick !== null; C.style.setProperty('--c', M[q.m].c);
+    C.innerHTML = `<small>${esc(M[q.m].nom)}</small><p class="q">${esc(q.q)}</p><div class="ch">${q.choix.map((c, i) => `<button data-c="${i}" ${p ? 'disabled' : ''} class="${p ? c === q.bon ? 'ok' : i === S.pick ? 'ko' : '' : ''}">${esc(c)}</button>`).join('')}</div>${p ? `<p role="status"><b>${q.choix[S.pick] === q.bon ? 'Bonne réponse.' : 'Raté. La bonne réponse est encadrée en vert.'}</b> ${esc(q.expl)}</p>` : ''}`;
+    a.innerHTML = p ? '<button data-a="next">Suivante</button>' : ''; return;
+  }
+  const c = cards().find(x => x.id === S.list[S.i]);
+  if (!c) { S.list.splice(S.i, 1); return show(); }
+  C.style.setProperty('--c', M[c.m].c);
+  C.innerHTML = `<small>${esc(M[c.m].nom)}${c.ch ? ', ' + esc(c.ch) : ''}</small><p class="q">${esc(c.q)}</p>${S.open ? `<p class="r">${esc(c.r)}</p>` : ''}`;
+  a.innerHTML = S.open ? '<button class="alt" data-a="0">À revoir</button><button class="alt" data-a="1">Difficile</button><button data-a="2">Facile</button>' : '<button data-a="flip">Voir la réponse</button>';
+}
+const GAP = [0, 1, 3, 7, 14, 30, 60];
+function act(a) {
+  if (!S) return;
+  if (a === 'again') return begin();
+  if (a === 'all') { $('rmode').value = 'all'; return begin(); }
+  if (a === 'flip') { S.open = true; show(); $('acts').lastElementChild.focus(); return; }
+  if (a === 'next') { S.i++; S.pick = null; return show(); }
+  const id = S.list[S.i], p = prog(id), g = +a;
+  const lvl = g === 0 ? 0 : g === 1 ? 1 : p.due <= day() ? Math.min(6, p.lvl + 1) : p.lvl;
+  if (g === 0) S.list.push(id);
+  S.i++; S.open = false;
+  // une carte facile revue en avance garde sa date
+  put('p_' + id, { k: 'p', lvl, due: g === 2 && p.due > day() ? p.due : day(GAP[lvl]) });
+  $('acts').querySelector('button')?.focus();
+}
+
+/* ---------- Actions ---------- */
+function start(m, mode) { $('rm').value = m; $('rmode').value = mode; S = null; if (view() === 'reviser') begin(); else location.hash = 'reviser'; }
+$('go').onclick = () => start('', 'due');
+$('mcartes').onclick = () => start(cur, cards(cur).some(isDue) ? 'due' : 'all');
+$('mqcm').onclick = () => start(cur, 'qcm');
+$('rm').onchange = $('rmode').onchange = begin;
+$('acts').onclick = e => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a); };
+$('card').onclick = e => { const b = e.target.closest('[data-c]'); if (!b || S.pick !== null) return; S.pick = +b.dataset.c; const q = S.list[S.i]; if (q.choix[S.pick] === q.bon) S.good++; show(); $('acts').firstElementChild.focus(); };
+$('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; draw(); $('tabs').querySelector('[aria-pressed=true]').focus(); } };
+function stopEdit() { edit = null; $('fcarte').reset(); $('ftitre').textContent = 'Ajouter une carte'; $('cancel').hidden = true; }
+$('cancel').onclick = stopEdit;
+$('fcarte').onsubmit = e => {
+  e.preventDefault(); const q = $('cq').value.trim(), r = $('cr').value.trim(); if (!q || !r || !ready) return;
+  const id = edit || uid(), b = $('bulk').value; put(id, { k: 'carte', m: cur, q, r }); stopEdit(); $('bulk').value = b; toast('Carte enregistrée.'); $('cq').focus();
+};
+$('bulkgo').onclick = () => {
+  const bad = []; let n = 0;
+  $('bulk').value.split('\n').filter(l => l.trim()).forEach(l => {
+    const s = l.includes('\t') ? '\t' : ';', i = l.indexOf(s), q = l.slice(0, i).trim(), r = l.slice(i + 1).trim();
+    if (i < 1 || !q || !r) bad.push(l); else { put(uid(), { k: 'carte', m: cur, q, r }); n++; }
+  });
+  $('bulk').value = bad.join('\n'); toast(pl(n, 'carte') + (n > 1 ? ' ajoutées.' : ' ajoutée.') + (bad.length ? ' Les lignes restantes n\'ont pas de point-virgule.' : ''));
+};
+$('find').oninput = draw;
+$('cards').onclick = e => {
+  const d = e.target.dataset;
+  if (d.delc) { if (edit === d.delc) stopEdit(); remove(d.delc, 'Carte supprimée.'); }
+  if (d.edit) { edit = d.edit; $('cq').value = D[edit].q; $('cr').value = D[edit].r; $('ftitre').textContent = 'Modifier la carte'; $('cancel').hidden = false; $('cq').focus(); }
+};
+let noteT = 0;
+function flushNote() { if (!noteT) return; clearTimeout(noteT); noteT = 0; put('note_' + cur, { k: 'note', txt: $('note').value }); $('nstat').textContent = 'Notes enregistrées.'; }
+$('note').oninput = () => { clearTimeout(noteT); $('nstat').textContent = 'Enregistrement…'; noteT = setTimeout(flushNote, 800); };
+$('note').onblur = flushNote; addEventListener('pagehide', flushNote);
+$('fplan').onsubmit = e => { e.preventDefault(); if (!ready) return; put(uid(), { k: 'plan', t: $('pt').value, m: $('pm').value, d: $('pd').value, x: $('px').value.trim(), ok: false }); $('px').value = ''; toast('Échéance ajoutée.'); };
+$('planning').addEventListener('click', e => { const d = e.target.dataset; if (d.del) remove(d.del, 'Échéance supprimée.'); });
+$('planning').addEventListener('change', e => { const id = e.target.dataset.ok; if (id && D[id]) put(id, { ...D[id], ok: e.target.checked }); });
+addEventListener('keydown', e => {
+  if (view() !== 'reviser' || !S || S.i >= S.list.length || S.mode === 'qcm' || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey) return;
+  if (S.open && '123'.includes(e.key)) act(String(e.key - 1));
+});
+
+const opts = MATIERES.map(m => `<option value="${m.id}">${esc(m.nom)}</option>`).join('');
+$('rm').innerHTML = '<option value="">Toutes les matières</option>' + opts; $('pm').innerHTML = opts;
+
+/* ---------- Démarrage, en gardant la saisie si la page est mise à jour ---------- */
+const F = ['cq', 'cr', 'bulk', 'pt', 'pm', 'pd', 'px', 'rm', 'rmode'];
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ f: Object.fromEntries(F.map(i => [i, $(i).value])), S, tab, edit }));
+function run(d) {
+  if (d?.f) { for (const i of F) if (d.f[i] != null) $(i).value = d.f[i]; S = d.S; tab = d.tab || tab; edit = d.edit; if (edit) { $('ftitre').textContent = 'Modifier la carte'; $('cancel').hidden = false; } }
+  lock(); route(true); addEventListener('hashchange', () => route(false));
+  boot();
+}
+hot?.ready ? hot.ready(run) : run(hot?.data);
+}
