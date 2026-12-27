@@ -250,6 +250,7 @@ function draw() {
     const o = plan.filter(e => e.d < day()).reverse(); $('olds').hidden = !o.length; $('old').innerHTML = o.map(planRow).join('');
   }
   if (v === 'reviser') show();
+  AIDE.maj();
 }
 
 /* ---------- Les quatre parties d'une matière ---------- */
@@ -649,14 +650,44 @@ LABO.init({
   lit: (k, d) => { try { return D['vba_' + k] ? JSON.parse(D['vba_' + k].v) : d; } catch { return d; } },
   ecrit: (k, v) => put('vba_' + k, v == null ? null : { k: 'vba', v: JSON.stringify(v) }), toast, redessine: () => draw() });
 
+/* ---------- Coin questions : ce que Claude sait de la page ouverte et de l'avancement ---------- */
+function pageOuverte() {
+  const v = view(), h = part(0), m = M[h], bloc = (e, n = 9000) => (e?.innerText || '').trim().slice(0, n);
+  if (v === 'lecteur') {
+    const c = chapitre(), l = sommaire().filter(s => s.m === h && s.c === c), s = part(2) === 'tout' ? null : l[Math.min(l.length - 1, Math.max(0, (+part(2) || 1) - 1))];
+    return { m: h, titre: `${m.nom}, ${c.titre}${s ? ' : ' + s.titre : ''}`, texte: s ? 'La section ouverte est le premier extrait du cours. Sections du chapitre : ' + l.map(x => x.titre).join(' ; ') : l.map(x => x.titre + '\n' + x.t).join('\n\n').slice(0, 40000),
+      section: s && { cle: h + '/' + c.id + '/' + s.i, h: `#${h}/${encodeURIComponent(c.id)}/${s.i + 1}`, titre: s.titre, ou: m.nom + ', ' + c.titre, t: s.t.slice(0, 16000) }, idees: ['Explique-moi plus simplement', 'Interroge-moi dessus', 'Donne-moi un exemple'] };
+  }
+  if (v === 'labo') { const t = $('labo').querySelector('.editeur textarea'), g = $('vguide'); return { m: h, titre: $('labo').querySelector('h1')?.innerText || 'Labo VBA', texte: t ? `${g ? 'Exercice VBA en cours :\n' + bloc(g, 5000) + '\n\n' : ''}Code dans l'éditeur :\n${t.value.slice(0, 9000)}\n\nMessage d'erreur affiché : ${bloc($('verr'), 1500) || 'aucun'}` : bloc($('labo')), idees: t ? ['Pourquoi mon code ne marche pas ?', g ? 'Donne-moi un indice' : 'Explique ce code ligne par ligne'] : ['Par quel exercice commencer ?'] }; }
+  if (v === 'reviser' && S && S.i < S.list.length) return { m: S.mode === 'qcm' || S.mode === 'err' ? S.list[S.i].m : index().id.get(S.list[S.i])?.m, titre: 'question en cours', texte: bloc($('card'), 4000) + (S.open || S.pick !== null ? '\n(La réponse est affichée.)' : "\n(Réponse pas encore donnée : aide par un indice, sauf si la réponse est demandée.)"), idees: S.open || S.pick !== null ? ['Explique-moi la réponse'] : ['Donne-moi un indice'] };
+  if (v === 'matiere') { const j = tab === 'exos' && !$('jeu').hidden; return { m: h, titre: m.nom + (j ? ', exercice en cours' : ''), texte: j ? bloc($('jeu')) : 'Chapitres : ' + m.chapitres.map(c => c.titre).join(' ; '), idees: j ? ['Donne-moi un indice'] : ["Résume-moi l'essentiel", "Qu'est-ce qui tombe souvent ?", 'Interroge-moi'] }; }
+  if (v === 'veille') return { m: h, titre: m.nom + ', fiche de la veille', texte: bloc($('veille')), idees: ['Interroge-moi dessus'] };
+  return { m: '', titre: { planning: 'ton planning', recherche: 'la recherche', reviser: 'tes révisions' }[v] || "l'accueil", texte: '', idees: ['Que réviser maintenant ?', 'Interroge-moi sur mes erreurs'] };
+}
+function situation() {
+  const j = D.jour?.d === day() ? D.jour.l.filter(e => !faite(e, D.jour)) : [], e = erreurs().slice(0, 12), p = rows('plan').filter(x => x.d >= day() && !x.ok).sort((a, b) => a.d < b.d ? -1 : 1).slice(0, 15);
+  return [`Date : ${long(day())} (${day()}). Partiels : du ${EXAMENS.debut} au ${EXAMENS.fin}.`, `Matières (identifiant : nom, sections apprises) : ${MATIERES.map(m => `${m.id} : ${m.nom}, ${rows('sec').filter(s => s.id.startsWith('s_' + m.id + '_')).reduce((n, s) => n + (s.ok?.length || 0), 0)}`).join(' ; ')}.`,
+    p.length && 'Échéances : ' + p.map(x => `${x.t} ${M[x.m]?.nom || ''} le ${x.d}${x.x ? ' (' + x.x + ')' : ''}`).join(' ; '), j.length && "Reste à faire aujourd'hui dans le programme : " + j.slice(0, 25).map(x => `${M[x.m]?.nom || ''} ${x.titre} (${x.min} min)`).join(' ; '),
+    e.length && 'Questions ratées récemment : ' + e.map(x => { const q = QUESTIONS.get(x.id).q; return `${M[x.m].nom} : ${q.q} (bonne réponse : ${q.choix[q.bonne]})`; }).join(' ; ')].filter(Boolean).join('\n').slice(0, 9000);
+}
+AIDE.init({
+  sections: sommaire, nom: m => M[m]?.nom || '', matieres: MATIERES, page: pageOuverte, situation, pret: () => ready, toast,
+  lit: () => { try { const l = JSON.parse(D.aide?.v || '[]'); return Array.isArray(l) ? l : []; } catch { return []; } },
+  ecrit: l => { l = [...l]; while (l.length > 2 && JSON.stringify(l).length > 90000) l.shift(); put('aide', l.length ? { k: 'aide', v: JSON.stringify(l) } : null); },
+  postit(m, txt) { const k = 'post_' + uid(); put(k, { k: 'post', m, txt, t: Date.now() }); toast('Post-it ajouté.', () => put(k, null)); },
+  echeance(t, m, d, x) { const k = uid(); put(k, { k: 'plan', t, m, d, x, ok: false }); toast('Échéance ajoutée au planning.', () => put(k, null)); },
+  cartes(m, l) { const ks = l.map(([q, r]) => { const k = uid(); put(k, { k: 'carte', m, q, r }); return k; }); toast(pl(l.length, 'carte') + (l.length > 1 ? ' ajoutées.' : ' ajoutée.'), () => ks.forEach(k => put(k, null))); }
+});
+
 const opts = MATIERES.map(m => `<option value="${m.id}">${esc(m.nom)}</option>`).join('');
 $('rm').innerHTML = '<option value="">Toutes les matières</option>' + opts; $('pm').innerHTML = opts; $('rqm').innerHTML = $('rm').innerHTML; chapters();
 
 /* ---------- Démarrage, en gardant la saisie si la page est mise à jour ---------- */
 const F = ['cq', 'cr', 'bulk', 'amot', 'alien', 'acat', 'pt', 'pm', 'pd', 'px', 'rq', 'rqm', 'rm', 'rch', 'rmode'];
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => (LABO.videTout(), { f: Object.fromEntries(F.map(i => [i, $(i).value])), S, tab, cvue, edit }));
+hot?.snapshot?.(() => (LABO.videTout(), { f: Object.fromEntries(F.map(i => [i, $(i).value])), S, tab, cvue, edit, aide: AIDE.etat() }));
 function run(d) {
+  if (d?.aide) AIDE.reprend(d.aide);
   if (d?.f) { for (const i of F) if (d.f[i] != null) { $(i).value = d.f[i]; if (i === 'rm') chapters(); } S = d.S; tab = PARTIES.some(p => p[0] === d.tab) ? d.tab : tab; cvue = d.cvue || cvue; edit = d.edit; if (edit) { $('ftitre').textContent = 'Modifier la carte'; $('cancel').hidden = false; } }
   lock(); route(true); addEventListener('hashchange', () => anime(() => route(false)));
   boot();
