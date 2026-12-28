@@ -132,9 +132,9 @@ Règles :
     $('apho').onclick = () => $('afile2').click(); $('afile2').onchange = () => { photo = $('afile2').files[0] || null; dessine(); }; $('aphox').onclick = () => { photo = null; $('afile2').value = ''; dessine(); };
     $('aneuf').onclick = () => { const v = fil; fil = []; garde(); dessine(); O.toast('Conversation effacée.', () => { fil = v; garde(); dessine(); }); $('aq').focus(); };
     $('afil').onclick = e => { if (e.target.closest('a') && matchMedia('(max-width:760px)').matches) montre(false); };
-    if (window.claude?.use) claude.use('sample').then(async s => { sample = s; etat = s ? 'pret' : 'absent'; if (s) lim = await s.limits().catch(() => ({})) || {}; dessine(); }).catch(() => { etat = 'absent'; dessine(); }); else etat = 'absent';
+    if (window.claude?.use) claude.use('sample').then(async s => { sample = s; etat = s ? 'pret' : 'absent'; if (s) lim = await s.limits().catch(() => ({})) || {}; dessine(); O.pretClaude(); }).catch(() => { etat = 'absent'; dessine(); }); else etat = 'absent';
   }
   // les données viennent de changer : reprend la conversation enregistrée, sauf pendant une réponse
   function maj() { if (!ctl) fil = null; if (brouillon) { const b = brouillon; brouillon = null; $('aq').value = b.q; if (b.o) montre(true); hauteur(); } const b = $('afil'), y = b.scrollTop; dessine(); if (!ctl) b.scrollTop = y; }
-  return { init, maj, etat: () => ({ o: ouvert(), q: $('aq').value }), reprend: d => brouillon = d };
+  return { init, maj, erreur, claude: () => etat === 'pret' ? sample : null, etat: () => ({ o: ouvert(), q: $('aq').value }), reprend: d => brouillon = d };
 })();
