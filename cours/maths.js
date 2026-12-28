@@ -30,7 +30,7 @@ ${box('Piège', '<p>Le vecteur directeur de αx + βy + c = 0 est (<b>−β ; α
     { q: 'La dérivée de ln(x²) est :', choix: ['2 / x', '1 / x²', '2x', '2 ln(x)'], bonne: 0, expl: 'u′ / u = 2x / x².' },
     { q: 'Limite en +∞ de (2e^(2x) + 1) / (3e^(2x) − 1) :', choix: ['2/3', '−1', '+∞', '0'], bonne: 0, expl: 'On factorise par e^(2x) en haut et en bas.' },
     { q: 'La même fonction en −∞ tend vers :', choix: ['−1', '2/3', '0', '−∞'], bonne: 0, expl: 'e^(2x) tend vers 0 : il reste 1 / (−1).' },
-    { q: 'Le domaine de ln(x² − 2x + 1) est :', choix: ['ℝ privé de 1', 'ℝ', ']1 ; +∞[', '[1 ; +∞['], bonne: 0, expl: 'x² − 2x + 1 = (x − 1)², strictement positif sauf en 1.' },
+    { q: 'Le domaine de ln(x² − 2x + 1) est :', choix: ['ℝ privé de 1', 'ℝ privé de 1 et de 0', ']1 ; +∞[', '[1 ; +∞['], bonne: 0, expl: 'x² − 2x + 1 = (x − 1)², strictement positif sauf en 1.' },
     { q: 'e^(x² + 2x) ≥ 0 a pour solutions :', choix: ['tous les réels', 'x ≥ 0', 'x ≤ −2 ou x ≥ 0', 'aucun réel'], bonne: 0, expl: 'Une exponentielle est toujours strictement positive.' }] },
 { id: 'm3', titre: 'Méthode 3 : convexité, développement limité, élasticité', fiche: `<p>Le programme du CC2. Trois outils qui utilisent tous la dérivée.</p>
 <h3>Convexe ou concave</h3><ul><li><b>f″ ≥ 0</b> sur I : f est convexe, sa courbe est <b>au-dessus</b> de ses tangentes.</li><li><b>f″ ≤ 0</b> sur I : f est concave, sa courbe est <b>en dessous</b> de ses tangentes.</li></ul>

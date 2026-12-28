@@ -7,7 +7,7 @@ La droite passant par (−1 ; 3) et (1 ; 3) a pour équation : | y = 3 | x = 3 |
 La droite passant par (2 ; −1) et (2 ; 5) a pour équation : | x = 2 | y = 2 | y = 3x | y = x + 2 | Les abscisses sont égales : pas de coefficient directeur.
 Un vecteur directeur de la droite 2x + 3y − 5 = 0 est : | (−3 ; 2) | (2 ; 3) | (3 ; 2) | (−2 ; −3) | (−β ; α).
 Un vecteur directeur de la droite 4x − y + 1 = 0 est : | (1 ; 4) | (4 ; −1) | (4 ; 1) | (−1 ; 4)
-Le vecteur (α ; β) par rapport à la droite αx + βy + c = 0 est : | perpendiculaire | directeur | nul | tangent
+Le vecteur (α ; β) par rapport à la droite αx + βy + c = 0 est : | perpendiculaire | directeur de la droite | nul | tangent en un point
 La droite dirigée par (2 ; 3) et passant par (0 ; 0) a pour équation : | 3x − 2y = 0 | 2x + 3y = 0 | 2x − 3y = 0 | 3x + 2y = 0 | bx − ay + c = 0.
 La droite dirigée par (1 ; −2) et passant par (1 ; 1) a pour équation : | 2x + y − 3 = 0 | 2x − y − 1 = 0 | x − 2y + 1 = 0 | x + 2y − 3 = 0
 La droite 2x + 5y − 10 = 0 coupe l'axe des abscisses en : | (5 ; 0) | (2 ; 0) | (0 ; 2) | (10 ; 0) | On pose y = 0.
@@ -15,7 +15,7 @@ La droite 2x + 5y − 10 = 0 coupe l'axe des ordonnées en : | (0 ; 2) | (0 ; 5)
 Les droites y = 2x + 1 et y = −x + 4 se coupent en : | (1 ; 3) | (3 ; 1) | (1 ; 2) | (−1 ; 5)
 La solution du système x + y = 7 et x − y = 3 est : | (5 ; 2) | (2 ; 5) | (4 ; 3) | (10 ; 4)
 La solution du système 2x + y = 8 et x + 3y = 9 est : | (3 ; 2) | (2 ; 3) | (4 ; 0) | (1 ; 6)
-Deux droites de même coefficient directeur et d'ordonnées à l'origine différentes sont : | parallèles sans point commun | sécantes | confondues | perpendiculaires
+Deux droites de même coefficient directeur et d'ordonnées à l'origine différentes sont : | parallèles sans point commun | sécantes en un point unique | confondues | perpendiculaires à l'origine
 Une inégalité stricte se représente par une frontière : | en pointillés | en trait plein | doublée | effacée
 Le point (0 ; 0) vérifie-t-il 3x − 2y < 4 ? | Oui, car 0 < 4 | Non, car 0 > 4 | Non, il est sur la droite | On ne peut pas savoir
 Le point (2 ; 1) vérifie-t-il x + 2y ≤ 3 ? | Non, car 4 > 3 | Oui, car 4 ≤ 3 | Oui, car 3 ≤ 3 | Non, car 2 < 3
@@ -25,10 +25,10 @@ Le sommet de la région formé par x + y = 6 et x = 2 est : | (2 ; 4) | (4 ; 2) 
 Pourquoi teste-t-on souvent le point (0 ; 0) ? | Pour savoir quel côté de la droite garder | Pour trouver le coefficient directeur | Pour calculer un sommet | Pour vérifier que la droite existe
 
 # m2
-Le domaine de définition de 1/(x − 3) est : | tous les réels sauf 3 | x > 3 | x ≥ 3 | tous les réels sauf −3
+Le domaine de définition de 1/(x − 3) est : | tous les réels sauf 3 | les réels plus grands que 3 | x ≥ 3 | tous les réels sauf −3
 Le domaine de √(2x − 8) est : | x ≥ 4 | x > 4 | x ≥ 8 | x ≤ 4
 Le domaine de ln(5 − x) est : | x < 5 | x > 5 | x ≤ 5 | x ≠ 5
-Le domaine de ln(x²) est : | tous les réels sauf 0 | x > 0 | tous les réels | x ≥ 0
+Le domaine de ln(x²) est : | tous les réels sauf 0 | les réels strictement positifs | tous les réels | x ≥ 0
 Le domaine de 1/√(x − 1) est : | x > 1 | x ≥ 1 | x ≠ 1 | x < 1 | La racine est au dénominateur : elle ne doit pas être nulle.
 Limite en +∞ de (3x² + 1)/(x² − 5) : | 3 | +∞ | 0 | −1/5
 Limite en +∞ de (2x + 1)/(x² + 3) : | 0 | 2 | +∞ | 1/3
@@ -51,7 +51,7 @@ La dérivée de √x est : | 1/(2√x) | 2√x | 1/√x | √x/2
 f′(x) = (x − 1)(x + 2). La fonction f est décroissante sur : | [−2 ; 1] | [−1 ; 2] | ]−∞ ; −2] | [1 ; +∞[ | Le produit est négatif entre les racines.
 f(x) = x² − 4x + 1 atteint son minimum en : | x = 2 | x = 4 | x = −2 | x = 1
 f(x) = x³ − 3x. Les points où f′ s'annule sont : | −1 et 1 | 0 et 3 | −3 et 3 | 0 seulement
-Pour montrer que f est une bijection de I vers f(I), on utilise que f est : | continue et strictement monotone | dérivable et positive | paire | bornée
+Pour montrer que f est une bijection de I vers f(I), on utilise que f est : | continue et strictement monotone | dérivable, paire et toujours positive | paire | bornée et définie sur ℝ
 La réciproque de f(x) = 2x − 6 est : | (x + 6)/2 | 2x + 6 | (x − 6)/2 | 1/(2x − 6)
 La réciproque de f(x) = e^(x) + 1 est : | ln(x − 1) | ln(x) − 1 | ln(x + 1) | e^(−x) − 1
 La réciproque de f(x) = x² sur ]−∞ ; 0] est : | −√x | √x | x² | 1/x² | On garde la solution qui est dans l'intervalle.
@@ -72,7 +72,7 @@ Le développement limité à l'ordre 2 de eˣ en 0 est : | 1 + x + x²/2 + o(x²
 Le développement limité à l'ordre 2 de ln(1 + x) en 0 est : | x − x²/2 + o(x²) | x + x²/2 + o(x²) | 1 + x − x² + o(x²) | x − x² + o(x²)
 Le développement limité à l'ordre 2 de 1/(1 − x) en 0 est : | 1 + x + x² + o(x²) | 1 − x + x² + o(x²) | 1 + x + x²/2 + o(x²) | 1 − x − x² + o(x²)
 f(2) = 5, f′(2) = −1, f″(2) = 6. Le développement limité à l'ordre 2 en 2 est : | 5 − (x − 2) + 3(x − 2)² + o((x − 2)²) | 5 − (x − 2) + 6(x − 2)² + o((x − 2)²) | 5 − x + 3x² + o(x²) | 5 + (x − 2) + 3(x − 2)² + o((x − 2)²)
-Dans un développement limité à l'ordre 2, les deux premiers termes donnent : | l'équation de la tangente | la dérivée seconde | l'élasticité | la limite en +∞
+Dans un développement limité à l'ordre 2, les deux premiers termes donnent : | l'équation de la tangente | la dérivée seconde | l'élasticité de la fonction | la limite en +∞
 f(x) = 1 + 2(x − 1) − 4(x − 1)² + o((x − 1)²). Près de 1, la courbe est : | en dessous de sa tangente | au-dessus de sa tangente | confondue avec elle | croissante puis verticale | Le terme du second degré est négatif.
 f(x) = 1 + 2(x − 1) − 4(x − 1)² + o((x − 1)²). Alors f″(1) vaut : | −8 | −4 | −2 | 2 | Le coefficient est f″(1)/2.
 L'élasticité de f en x se calcule par : | x·f′(x)/f(x) | f′(x)/f(x) | f(x)/(x·f′(x)) | x·f(x)/f′(x)

@@ -510,7 +510,7 @@ async function ecrisQuestions() {
   let cours = ''; for (const x of mix(sommaire().filter(x => x.m === m && x.c === c))) if (cours.length < 45000) cours += `## ${x.titre}\n${x.t.slice(0, 9000)}\n\n`;
   const deja = banque(m, c).map(q => q.q), consigne = `Tu écris des QCM de révision pour un étudiant de première année (Paris Dauphine, licence LSO). Matière : ${M[m].nom}. Chapitre : ${c.titre}.
 Écris 10 questions inédites, en français, appuyées uniquement sur le cours ci-dessous. Varie les formes : définition, cas concret, comparaison, cause ou conséquence, chiffre ou date, calcul s'il y en a dans le cours, phrase à compléter, intrus.
-Chaque question a 4 choix différents, un seul juste, des faux plausibles et de longueur proche. L'explication tient en une ou deux phrases. N'invente aucun fait, auteur, arrêt ou chiffre. Vérifie chaque calcul. Écris les formules en texte simple, sans LaTeX.
+Chaque question a 4 choix différents, un seul juste, des faux plausibles. Les 4 choix ont une longueur proche et le choix juste n’est presque jamais le plus long. L'explication tient en une ou deux phrases. N'invente aucun fait, auteur, arrêt ou chiffre. Vérifie chaque calcul. Écris les formules en texte simple, sans LaTeX.
 Ne reprends aucune de ces questions, même reformulée :
 ${deja.slice(-220).map(q => '- ' + q).join('\n')}
 
