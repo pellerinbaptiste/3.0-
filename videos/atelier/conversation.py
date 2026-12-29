@@ -69,8 +69,8 @@ if __name__ == '__main__':
                         if not (C/f'{kk}.npz').exists() and kk not in [a[0] for a in A]: t, q, _ = tours(v, u); A.append((kk, t, q, sum(len(x.split()) for x in t), v['id'], e))
             if len(A) >= N * 3: break
         if not A: time.sleep(5); continue
-        A.sort(key=lambda a: a[3]) if len(A) > N else None
-        j = 0 if len(A) <= N else max(0, len(A) - N); B = A[j:j+N]; t0 = time.time(); torch.manual_seed(int(B[0][0][:6], 16))
+        d = A[0]; A.sort(key=lambda a: a[3])  # longueurs proches ensemble, autour du plus ancien en attente
+        j = max(0, min(A.index(d) - N//2, len(A) - N)); B = A[j:j+N]; t0 = time.time(); torch.manual_seed(int(B[0][0][:6], 16))
         with torch.no_grad():
             r = m.generate([m.prepare_script(b[1], padding_between=0) for b in B], [m.make_condition_attributes([vo(b[2]), vo('H' if b[2] == 'F' else 'F')], 1.5) for b in B], cfg_is_no_prefix=False, cfg_is_no_text=False)
             W = []
