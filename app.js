@@ -432,7 +432,7 @@ $('lcorps').addEventListener('click', e => {
 /* ---------- Vidéos : où j'en suis, page de toutes les vidéos ---------- */
 const vusV = m => (D['vid_' + m]?.v || '').split(' ').filter(Boolean);
 VIDEO.relie({
-  nom: m => M[m].nom, titre: (m, c) => c === 'veille' ? 'La veille' : M[m].chapitres.find(x => x.id === c)?.titre || '', vus: vusV, reprise: () => D.vid_ici?.i ? D.vid_ici : null,
+  nom: m => M[m].nom, titre: (m, c) => c === 'veille' ? 'La veille' : M[m].chapitres.find(x => x.id === c)?.titre || '', vus: vusV, qcm: (m, c) => ready && M[m].chapitres.find(x => x.id === c)?.qcm.length ? () => start(m, 'qcm', c) : null, reprise: () => D.vid_ici?.i ? D.vid_ici : null,
   vu(m, i) { const l = vusV(m); if (ready && !l.includes(i)) put('vid_' + m, { k: 'vid', v: [...l, i].join(' ') }); },
   retient(o) { if (ready && (o || D.vid_ici)) put('vid_ici', o ? { k: 'ici', ...o } : null); }
 });

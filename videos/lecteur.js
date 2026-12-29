@@ -1,7 +1,7 @@
 // Lecteur des vidéos : le son est un MP3, l'image est dessinée en direct par scene.js. Un seul son pour tout le site, qui continue quand on change de page.
 const VIDEO = (() => {
   const T = window.VIDEOS || {}, h = SCENE.h, ic = SCENE.ic, mn = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
-  let api = { nom: () => '', titre: () => '', vus: () => [], vu() {}, reprise: () => null, retient() {} }; // rempli par app.js
+  let api = { nom: () => '', titre: () => '', vus: () => [], vu() {}, reprise: () => null, retient() {}, qcm: () => null }; // rempli par app.js
   const G = new Map(); // « matière/id » -> vidéo
   for (const m in T) for (const c in T[m]) T[m][c].v.forEach((v, i) => { v.l = v.l.map(([q, x, t0, d, f]) => { let t = t0; const M = x.split(' '), E = d ? d.split(' ').map(Number) : []; return { q, m: M, t: [t0 / 100, ...E.map(e => (t += e) / 100)], f: f / 100 }; }); Object.assign(v, { mat: m, c: T[m][c].c, chap: c, rg: i }); G.set(m + '/' + v.i, v); });
   // quelle vidéo pour quelle section, quand ce n'est pas la même position (0 : aucune)
@@ -11,7 +11,7 @@ const VIDEO = (() => {
   const url = v => `videos/a/${v.mat}-${v.i}.mp3`, page = v => v.chap === 'veille' ? `#${v.mat}/veille` : `#${v.mat}/${v.chap}/v/${v.rg + 1}`, chap = v => { const t = api.titre(v.mat, v.chap); return t.match(/^((?:Chapitre|Dossier) \d+)/)?.[1] || t.split(' : ')[0]; };
 
   /* ---------- Le son ---------- */
-  const A = new Audio(); A.preload = 'none'; let v0 = null, attente = 0, blobs = '', erreur = '', suite = true, file = null, sauve = 0, vit = 1, st = true, minuterie = null;
+  const A = new Audio(); A.preload = 'none'; let v0 = null, attente = 0, blobs = '', erreur = '', suite = true, file = null, sauve = 0, vit = 1, st = true;
   try { const p = JSON.parse(localStorage.getItem('lecteur') || '{}'); vit = p.vit || 1; suite = p.suite !== false; st = p.st !== false; } catch {}
   const garde = () => { try { localStorage.setItem('lecteur', JSON.stringify({ vit, suite, st })); } catch {} };
   const temps = () => attente || A.currentTime || 0, joue = () => !A.paused && !A.ended;
@@ -28,7 +28,7 @@ const VIDEO = (() => {
   for (const e of ['play', 'pause', 'waiting', 'playing', 'timeupdate']) A.addEventListener(e, () => { peint(); if (joue()) boucle(); });
   A.addEventListener('pause', () => v0 && !A.ended && note(true));
   A.addEventListener('error', () => { if (v0 && A.src) { erreur = 'Le son n\'a pas pu être chargé. Vérifie ta connexion, puis appuie de nouveau.'; peint(); } });
-  A.addEventListener('ended', () => { api.vu(v0.mat, v0.i); note(true, true); const n = suivante(); if (suite && n && minuterie !== 'fin') va(n, 0, true); else { if (minuterie === 'fin') minuterie = null; peint(true); } });
+  A.addEventListener('ended', () => { api.vu(v0.mat, v0.i); note(true, true); const n = suivante(); if (suite && n) va(n, 0, true); else peint(true); });
   const suivante = () => { const l = file || liste(v0.mat, v0.chap); return l[l.indexOf(v0) + 1]; }, avant = () => { const l = file || liste(v0.mat, v0.chap); return l[l.indexOf(v0) - 1]; };
   function note(force, fin) { if (!v0 || (!force && Date.now() - sauve < 20000)) return; sauve = Date.now(); const n = fin ? suivante() : v0; api.retient(n ? { m: n.mat, i: n.i, t: fin ? 0 : Math.round(temps()) } : null); }
   function va(v, t = 0, jouer) { const d = v0; charge(v, t); if (jouer) lance(); if (E && E.v === d && d !== v && E.z.isConnected && !E.z.closest('[hidden]') && v.chap === E.m[1] && v.mat === E.m[0]) dessine(v); peint(true); }
@@ -41,9 +41,10 @@ const VIDEO = (() => {
   const g = n => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
   function montre(z, m, c, v) { // v : vidéo à présenter quand rien ne joue déjà dans ce chapitre
     const l = liste(m, c); z.hidden = !l.length; if (!l.length) { if (E?.z === z) ferme(); z.innerHTML = ''; z.dataset.k = ''; return; }
-    const ici = v0 && v0.mat === m && v0.chap === c && (joue() || !v || v === v0), k = m + '/' + c; v = ici ? v0 : v || l[0];
+    // la vidéo affichée ne change que si on demande une autre section, jamais pendant une lecture
+    const ici = v0 && v0.mat === m && v0.chap === c && (joue() || !v || v === v0), k = m + '/' + c, dem = v?.i || ''; v = E?.z === z && z.dataset.k === k && z.dataset.dem === dem ? E.v : ici ? v0 : v || l[0]; z.dataset.dem = dem;
     if (z.dataset.k !== k) {
-      z.dataset.k = k; ferme(); z.innerHTML = `<div class="vgrand"><div class="vecran"><div class="vscene" aria-hidden="true"></div><button class="vjoue" data-a="joue"><i aria-hidden="true"></i><span></span></button><p class="verr" role="alert"></p></div><div class="vbar"><button data-a="joue" class="vp"></button><button data-a="-10" aria-label="Reculer de 10 secondes">${g('moins')}</button><button data-a="+10" aria-label="Avancer de 10 secondes">${g('plus')}</button><div class="vpiste"><div class="vseg" aria-hidden="true"></div><input type="range" min="0" step="1" aria-label="Position dans la vidéo"></div><span class="vt"></span><button data-a="vit" class="vvit"></button><button data-a="st" aria-label="Sous-titres">${g('st')}</button><button data-a="plein"></button></div></div>
+      ferme(); z.dataset.k = k; z.innerHTML = `<div class="vgrand"><div class="vecran"><div class="vscene" aria-hidden="true"></div><button class="vjoue" data-a="joue"><i aria-hidden="true"></i><span></span></button><div class="vfin" hidden></div><p class="verr" role="alert"></p></div><div class="vbar"><button data-a="joue" class="vp"></button><button data-a="-10" aria-label="Reculer de 10 secondes">${g('moins')}</button><button data-a="+10" aria-label="Avancer de 10 secondes">${g('plus')}</button><div class="vpiste"><div class="vseg" aria-hidden="true"></div><input type="range" min="0" step="1" aria-label="Position dans la vidéo"></div><span class="vt"></span><button data-a="vit" class="vvit"></button><button data-a="st" aria-label="Sous-titres">${g('st')}</button><button data-a="plein"></button></div></div>
         <div class="vcote"><h2></h2><ol></ol><label class="vsuite"><input type="checkbox">Enchaîner les vidéos</label></div><details class="vtexte"><summary>Lire le dialogue</summary><div></div></details>`;
       E = { z, m: [m, c], v: null, sc: null }; z.querySelector('.vsuite input').checked = suite; z.querySelector('.vsuite input').onchange = e => { suite = e.target.checked; garde(); };
       z.onclick = clic; const r = z.querySelector('input[type=range]'); r.oninput = () => { if (v0 !== E.v) charge(E.v); vers(+r.value); };
@@ -68,6 +69,7 @@ const VIDEO = (() => {
   function clic(e) {
     const b = e.target.closest('button'); if (!b || b.dataset.o) return; const a = b.dataset.a;
     if (a === 'joue') bascule(); else if (a === '-10' || a === '+10') { if (v0 !== E.v) charge(E.v); vers(temps() + +a); }
+    else if (a === 'revoir') { A.currentTime = 0; lance(); } else if (a === 'suite') va(suivante(), 0, true); else if (a === 'qcm') api.qcm(E.v.mat, E.v.chap)(); else if (a === 'chap') { const cs = Object.keys(T[E.v.mat]), n = liste(E.v.mat, cs[cs.indexOf(E.v.chap) + 1])[0]; file = null; va(n, 0, true); location.hash = page(n); }
     else if (a === 'vit') { const L = [1, 1.25, 1.5, 1.75, .8]; vitesse(L[(L.indexOf(vit) + 1) % L.length]); }
     else if (a === 'st') { st = !st; garde(); peint(true); } else if (a === 'plein') plein();
     else if (b.dataset.v) { file = null; const v = liste(...E.m)[b.dataset.v]; if (v === v0) bascule(); else { dessine(v); va(v, 0, true); } }
@@ -95,6 +97,7 @@ const VIDEO = (() => {
       const vv = z.querySelector('.vvit'); vv.textContent = '×' + String(vit).replace('.', ','); vv.setAttribute('aria-label', 'Vitesse : ' + vv.textContent); z.querySelector('[data-a=st]').setAttribute('aria-pressed', st);
       const pl = z.querySelector('[data-a=plein]'), q = document.body.classList.contains('vplein') ? 'reduit' : 'plein'; if (pl.dataset.e !== q) { pl.dataset.e = q; pl.innerHTML = g(q); pl.setAttribute('aria-label', q === 'plein' ? 'Plein écran' : 'Quitter le plein écran'); }
       z.querySelector('.verr').textContent = moi ? erreur : '';
+      const f = z.querySelector('.vfin'), fini = moi && A.ended && !erreur; if (f.hidden === fini) { f.hidden = !fini; if (fini) { const n = suivante(), cs = Object.keys(T[v.mat]), c2 = n ? null : liste(v.mat, cs[cs.indexOf(v.chap) + 1])[0]; f.innerHTML = `<b>${n ? 'Et la suite ?' : 'Chapitre terminé'}</b>${n ? `<button data-a="suite">${h(n.n)}</button>` : ''}${api.qcm(v.mat, v.chap) ? `<button data-a="qcm" class="${n ? 'alt' : ''}">Tester ce que j'ai retenu</button>` : ''}${c2 ? `<button data-a="chap" class="alt">${h(chap(c2) + ', ' + c2.n)}</button>` : ''}<button data-a="revoir" class="alt">Revoir cette vidéo</button>`; } }
       if (z.querySelector('.vtexte').open && moi) { const n = v.l.findLastIndex(l => x >= l.t[0] - .1); z.querySelectorAll('.vtexte [data-l]').forEach((b, i) => b.toggleAttribute('aria-current', i === n)); }
     }
     quai();

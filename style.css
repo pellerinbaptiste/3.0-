@@ -311,3 +311,5 @@ main{padding-bottom:104px}#enmarche{bottom:80px}
 @media(max-width:480px){nav a{padding-inline:9.5px!important;font-size:15px!important}}
 @media(max-width:620px){#abouton{width:54px;height:54px;padding:0;justify-content:center;border-radius:50%;font-size:0;gap:0}}
 .lvid.seule{grid-template-columns:minmax(0,860px)}.seule .vcote{display:none}.lvid[hidden]{display:none}
+.vfin{position:absolute;inset:0;z-index:2;background:#0b0c0ff2;color:#fff;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;padding:20px;cursor:default}.vfin[hidden]{display:none}.vfin b{font:700 clamp(24px,3.4vw,38px)/1.1 "Funnel Display",sans-serif;margin-bottom:6px}.vfin button{background:#fff;color:#0e1116;max-width:100%}.vfin .alt{background:none;color:#fff;box-shadow:inset 0 0 0 1.5px #fff}
+@media print{.lvid,#quai{display:none!important}}
