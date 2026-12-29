@@ -212,7 +212,7 @@ let cur = null, tab = 'cours', cvue = 'fiches', edit = null;
 const part = i => decodeURIComponent(location.hash.slice(1)).split('/')[i];
 const chapitre = () => M[part(0)]?.chapitres.find(c => c.id === part(1));
 const enLabo = () => part(0) === 'excel-vba' && LABO.est(part(1));
-const view = () => { const h = part(0); return M[h] ? enLabo() ? 'labo' : part(1) === 'veille' && fv(h) ? 'veille' : chapitre() ? 'lecteur' : 'matiere' : ['reviser', 'planning', 'recherche'].includes(h) ? h : 'accueil'; };
+const view = () => { const h = part(0); return M[h] ? enLabo() ? 'labo' : part(1) === 'veille' && fv(h) ? 'veille' : chapitre() ? 'lecteur' : 'matiere' : ['reviser', 'planning', 'recherche', 'videos'].includes(h) ? h : 'accueil'; };
 function route(first) {
   const lu0 = lu;
   const v = view(), h = part(0);
@@ -220,7 +220,7 @@ function route(first) {
   if (cur !== (M[h] ? h : null)) quitteJeu();
   if (v !== 'labo') LABO.quitte();
   cur = M[h] ? h : null;
-  for (const s of ['accueil', 'matiere', 'lecteur', 'reviser', 'planning', 'recherche', 'veille', 'labo']) $(s).hidden = s !== v;
+  for (const s of ['accueil', 'matiere', 'lecteur', 'reviser', 'planning', 'recherche', 'veille', 'labo', 'videos']) $(s).hidden = s !== v;
   document.querySelectorAll('header a').forEach(a => a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (v === 'reviser' && !S) begin(); else draw();
   if (v === 'recherche') $('rq').focus();
@@ -247,8 +247,9 @@ function draw() {
     $('next').innerHTML = next.filter(e => !e.ok).slice(0, 4).map(e => `<li style="--c:${M[e.m]?.c}"><span class="dot"></span><div>${esc(e.t)} : ${esc(M[e.m]?.nom)}<small>${esc(long(e.d))}</small></div><span class="j">${when(e.d)}</span></li>`).join('') || `<li><div>Partiels : du ${long(EXAMENS.debut)} au ${long(EXAMENS.fin)}. <a href="#planning">Ajoute tes dates exactes</a>.</div></li>`;
     $('due').textContent = n ? pl(n, 'carte') + ' à revoir, toutes matières confondues.' : cards().length ? 'Tout est à jour pour aujourd\'hui.' : 'Pas encore de cartes. Ouvre une matière pour en créer.';
     $('go').hidden = !n; const ne = ready ? erreurs().filter(e => e.due <= day()).length : 0; $('errs').hidden = !ne; $('errt').textContent = pl(ne, 'question') + ` ratée${ne > 1 ? 's' : ''} à reprendre.`;
-    dessineJour($('auj'), true);
+    dessineJour($('auj'), true); dessineReprise($('reprend'));
   }
+  if (v === 'videos') dessineVideos();
   if (v === 'matiere') {
     const m = M[cur], cs = cards(cur), nq = toutesQ(m).length, ex = next.find(e => e.m === cur && !e.ok && e.t !== 'Révision');
     if ($('band').dataset.m !== m.id) { $('band').dataset.m = m.id; $('band').style.setProperty('--c', m.c); } dessiner($('motif'), m, true); $('mnom').textContent = m.nom;
@@ -300,7 +301,7 @@ function dessineParties(m) {
     const F = fiches(m), L = (LIENS[m.id] || []).filter(f => f[0] === 'cours'), P = m.pages.filter(p => !PAGE_EXO.test(p[0]));
     $('flcours').innerHTML = lignesAjout('cours') + P.map(([t, u]) => ligne(t, u, 'Page Claude')).join('') + L.map(f => ligne(f[1], lien(f[2]), TYPES[f[3]] || '')).join('') || `<li><div>Aucun fichier de cours ici. <button class="mini" data-va="ajouter">Ajouter un fichier</button></div></li>`;
     $('chaps').innerHTML = (fv(m.id) ? `<a class="veille" href="#${m.id}/veille"><b>Fiche de la veille</b><span>L'essentiel sur une page, à imprimer</span></a>` : '') + (m.id === 'excel-vba' ? '<a class="veille lab" href="#excel-vba/labo"><b>Labo VBA</b><span>Écris et exécute tes macros ici</span></a>' : '') + F.map((c, i) => { const n = Math.max(1, sections(m.id, c)), o = Math.min(n, appris(m.id, c.id).length), [, a, b] = c.titre.match(/^((?:Chapitre|Thème|Dossier|Cours|Méthode) [\d]+(?: bis)?) : (.*)$/) || [, '', c.titre];
-      return `<a class="chap hue${i % 6}" href="#${m.id}/${encodeURIComponent(c.id)}"><span class="num">${i + 1}</span><span class="ct">${a ? `<small>${esc(a)}</small>` : ''}<b>${esc(b[0].toUpperCase() + b.slice(1))}</b><small>${pl(n, 'section')}${c.cartes.length ? ', ' + pl(c.cartes.length, 'carte') : ''}${VIDEO.parties(m.id, c.id) ? ', ' + pl(VIDEO.parties(m.id, c.id), 'vidéo') : VIDEO.de(m.id, c.id) ? ', vidéo de ' + VIDEO.min(m.id, c.id) + ' min' : ''}</small></span><span class="jauge" role="img" aria-label="${o} sur ${n} apprises"><i style="width:${o / n * 100}%"></i></span></a>`; }).join('') || `<div class="pan"><h2>Pas encore de cours ici</h2><p>Ajoute tes PDF ou tes photos de notes. Claude en fera des fiches comme dans les autres matières.</p><button data-va="ajouter">Ajouter mon cours</button></div>`;
+      return `<a class="chap hue${i % 6}" href="#${m.id}/${encodeURIComponent(c.id)}"><span class="num">${i + 1}</span><span class="ct">${a ? `<small>${esc(a)}</small>` : ''}<b>${esc(b[0].toUpperCase() + b.slice(1))}</b><small>${pl(n, 'section')}${c.cartes.length ? ', ' + pl(c.cartes.length, 'carte') : ''}${VIDEO.liste(m.id, c.id).length ? ', ' + pl(VIDEO.liste(m.id, c.id).length, 'vidéo') + ' (' + VIDEO.min(m.id, c.id) + ' min)' : ''}</small></span><span class="jauge" role="img" aria-label="${o} sur ${n} apprises"><i style="width:${o / n * 100}%"></i></span></a>`; }).join('') || `<div class="pan"><h2>Pas encore de cours ici</h2><p>Ajoute tes PDF ou tes photos de notes. Claude en fera des fiches comme dans les autres matières.</p><button data-va="ajouter">Ajouter mon cours</button></div>`;
     $('cgrille').dataset.vue = cvue; $('cvue').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.cv === cvue));
   }
   if (tab === 'exos') {
@@ -391,12 +392,12 @@ function prepare(m, c) { // découpe la fiche à chaque grand titre et donne une
 function lire() {
   const m = M[cur], c = chapitre(), k = cur + '/' + c.id;
   if (lu !== k) { lu = k; secs = prepare(m, c); $('lcorps').dataset.k = ''; }
-  const tout = part(2) === 'tout' || secs.length === 1, i = Math.min(secs.length - 1, Math.max(0, (+part(2) || 1) - 1)), ok = appris(cur, c.id), n = secs.filter(s => ok.includes(s.k)).length;
+  const vq = part(2) === 'v' ? VIDEO.liste(cur, c.id)[part(3) - 1] : null; // #matière/chapitre/v/3 : la troisième vidéo, avec sa section dessous
+  const tout = part(2) === 'tout' || secs.length === 1, i = vq ? Math.max(0, secs.findIndex((_, j) => VIDEO.section(cur, c.id, j) === vq)) : Math.min(secs.length - 1, Math.max(0, (+part(2) || 1) - 1)), ok = appris(cur, c.id), n = secs.filter(s => ok.includes(s.k)).length;
   $('lecteur').style.setProperty('--c', m.c); $('ltitre').textContent = c.titre;
   $('lretour').href = '#' + cur; $('lretour').textContent = 'Retour à ' + m.nom;
   $('ljauge').style.width = n / secs.length * 100 + '%'; $('lprog').textContent = `${n} sur ${secs.length} ${secs.length > 1 ? 'sections apprises' : 'section apprise'}`;
-  const vs = c.id + '-' + (i + 1), part1 = !tout && VIDEO.de(cur, vs); // une vidéo par section quand elle existe, sinon celle du chapitre
-  VIDEO.montre($('lvideo'), cur, part1 ? vs : c.id, part1 || tout || !i, '#' + k + '/1');
+  VIDEO.montre($('lvideo'), cur, c.id, vq || (tout ? null : VIDEO.section(cur, c.id, i)));
   $('lgrille').classList.toggle('seul', secs.length === 1);
   $('lplan').innerHTML = `<select id="lsaut" aria-label="Aller à la section">${secs.map((s, j) => `<option value="${j + 1}" ${!tout && j === i ? 'selected' : ''}>${j + 1}. ${esc(s.titre)}${ok.includes(s.k) ? ' ✓' : ''}</option>`).join('')}<option value="tout" ${tout ? 'selected' : ''}>Tout le chapitre</option></select><ol>${secs.map((s, j) => `<li><a class="hue${j % 6}" href="#${k}/${j + 1}" ${!tout && j === i ? 'aria-current="true"' : ''}><span class="num">${ok.includes(s.k) ? '✓' : j + 1}</span>${esc(s.titre)}</a></li>`).join('')}</ol><a class="tt" href="#${k}/tout" ${tout ? 'aria-current="true"' : ''}>Tout le chapitre</a>`;
   const kk = k + (tout ? '/tout' : '/' + i);
@@ -427,6 +428,29 @@ $('lcorps').addEventListener('click', e => {
   else if (d.su) { const i = +d.su, s = secs[i], deja = ok.includes(s.k); if (!deja && ready) put(id, { k: 'sec', ok: [...ok, s.k] }); if (i < secs.length - 1) va(`${lu}/${i + 2}`); else if (deja) va(`${lu}/1`); else toast('Chapitre parcouru jusqu\'au bout.'); }
   else if (d.r) { const v = b.closest('.vq'), q = secs[v.dataset.s].q[v.dataset.q], juste = +d.r === q.bonne; retient(code(cur, q), cur, juste); v.querySelectorAll('[data-r]').forEach(x => { x.disabled = true; if (+x.dataset.r === q.bonne) x.classList.add('ok'); else if (x === b) x.classList.add('ko'); }); v.querySelector('[role=status]').innerHTML = `<p class="${juste ? 'juste' : 'faux'}"><b>${juste ? 'Juste.' : 'Raté.'}</b> ${esc(q.expl)}</p>`; }
 });
+
+/* ---------- Vidéos : où j'en suis, page de toutes les vidéos ---------- */
+const vusV = m => (D['vid_' + m]?.v || '').split(' ').filter(Boolean);
+VIDEO.relie({
+  nom: m => M[m].nom, titre: (m, c) => c === 'veille' ? 'La veille' : M[m].chapitres.find(x => x.id === c)?.titre || '', vus: vusV, reprise: () => D.vid_ici?.i ? D.vid_ici : null,
+  vu(m, i) { const l = vusV(m); if (ready && !l.includes(i)) put('vid_' + m, { k: 'vid', v: [...l, i].join(' ') }); },
+  retient(o) { if (ready && (o || D.vid_ici)) put('vid_ici', o ? { k: 'ici', ...o } : null); }
+});
+const dureeV = s => { const n = Math.round(s / 60); return n < 60 ? n + ' min' : Math.floor(n / 60) + ' h ' + String(n % 60).padStart(2, '0'); };
+function suiteVideo() { // la vidéo en cours, sinon la première jamais vue
+  const r = D.vid_ici, v = r && VIDEO.video(r.m, r.i); if (v) return { v, t: r.t || 0, deja: true };
+  for (const m of VIDEO.matieres()) { const x = VIDEO.toutes(m).find(x => !vusV(m).includes(x.i)); if (x) return { v: x, t: 0 }; }
+}
+function dessineReprise(box) {
+  const r = ready && VIDEO.matieres().length ? suiteVideo() : null, en = VIDEO.en(); box.hidden = !r || (en.joue && box.id !== 'vreprend'); if (box.hidden) return;
+  const k = r.v.mat + r.v.i + r.deja; if (box.dataset.k !== k) { box.dataset.k = k; box.innerHTML = `${VIDEO.affiche(r.v.chap, r.v)}<div><b>${esc(r.v.n)}</b><small></small></div><button data-rep>${r.deja ? 'Reprendre' : 'Regarder'}</button>${box.id === 'reprend' ? '<a class="btn alt" href="#videos">Toutes les vidéos</a>' : ''}`; box.querySelector('[data-rep]').onclick = () => { const x = suiteVideo(); VIDEO.partout(x.v, null, x.t); va(VIDEO.page(x.v).slice(1)); }; }
+  box.querySelector('small').textContent = `${M[r.v.mat].nom}, ${VIDEO.chap(r.v).toLowerCase()}. ${r.t > 5 ? 'Arrêtée à ' + VIDEO.mn(r.t) + ' sur ' : 'Durée '}${VIDEO.mn(r.v.d)}.`;
+}
+function dessineVideos() {
+  const L = VIDEO.matieres(), tout = L.flatMap(VIDEO.toutes); $('vtot').textContent = tout.length ? `${tout.length} vidéos, ${dureeV(VIDEO.duree(tout))}. Elles suivent le cours section par section. Le son continue quand tu changes de page ou que ton écran s'éteint.` : 'Les vidéos arrivent bientôt.'; dessineReprise($('vreprend'));
+  $('vliste').innerHTML = L.map(m => { const vus = vusV(m), l = VIDEO.toutes(m), reste = l.filter(v => !vus.includes(v.i)); return `<section class="vmat" style="--c:${M[m].c}"><div class="tete"><h2>${esc(M[m].nom)} <small>${dureeV(VIDEO.duree(l))}</small></h2><button class="alt" data-ec="${m}">${reste.length && reste.length < l.length ? 'Écouter la suite' : 'Tout écouter'}</button></div><div class="vgr">${[...M[m].chapitres, { id: 'veille', titre: 'La veille du partiel' }].filter(c => VIDEO.liste(m, c.id).length).map(c => { const v = VIDEO.liste(m, c.id), n = v.filter(x => vus.includes(x.i)).length, [, a, b] = c.titre.match(/^((?:Chapitre|Dossier) \d+) : (.*)$/) || [, '', c.titre]; return `<a class="vch" href="${VIDEO.page(v.find(x => !vus.includes(x.i)) || v[0])}">${VIDEO.affiche(c.id, v[0]).replace('</span>', `<em>${a ? a.replace(/\D/g, '') : ''}</em></span>`)}<div><b>${esc(b[0].toUpperCase() + b.slice(1))}</b><small>${pl(v.length, 'vidéo')}, ${dureeV(VIDEO.duree(v))}${n ? n === v.length ? ', tout vu' : `, ${n} vue${n > 1 ? 's' : ''}` : ''}</small><span class="jauge" role="img" aria-label="${n} sur ${v.length} vues"><i style="width:${n / v.length * 100}%"></i></span></div></a>`; }).join('')}</div></section>`; }).join('');
+}
+$('vliste').onclick = e => { const m = e.target.dataset?.ec; if (!m) return; const l = VIDEO.toutes(m), vus = vusV(m), i = Math.max(0, l.findIndex(v => !vus.includes(v.i))); VIDEO.partout(l[i], l, 0); };
 
 /* ---------- Ajout de fichiers ---------- */
 let stock = null; // espace de fichiers de claude.ai, absent en local
@@ -622,7 +646,7 @@ let rqT = 0; $('rq').oninput = () => { clearTimeout(rqT); rqT = setTimeout(cherc
 /* ---------- Fiche de la veille ---------- */
 function fv(m) { return typeof VEILLE === 'undefined' ? null : VEILLE[m]; }
 function dessineVeille() {
-  const f = fv(cur), b = $('vblocs'); $('vretour').href = '#' + cur; $('vretour').textContent = 'Retour à ' + M[cur].nom; $('vtitre').textContent = M[cur].nom + ', la veille'; $('vnote').textContent = f.note || ''; $('vnote').hidden = !f.note;
+  const f = fv(cur), b = $('vblocs'); VIDEO.montre($('vvideo'), cur, 'veille'); $('vretour').href = '#' + cur; $('vretour').textContent = 'Retour à ' + M[cur].nom; $('vtitre').textContent = M[cur].nom + ', la veille'; $('vnote').textContent = f.note || ''; $('vnote').hidden = !f.note;
   if (b.dataset.m !== cur) { b.dataset.m = cur; b.innerHTML = f.blocs.map(([t, l], i) => `<section class="hue${i % 6}"><h2>${esc(t)}</h2><ul>${l.map(x => `<li><div>${x}</div></li>`).join('')}</ul></section>`).join(''); }
 }
 $('vprint').onclick = () => print();

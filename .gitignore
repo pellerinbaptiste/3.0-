@@ -8,4 +8,9 @@ questions/droit.js
 questions/gestion.js
 questions/culture-economique.js
 videos/droit*
+videos/gestion*
+videos/macroeconomie*
+videos/a/
 videos/atelier/scenarios-*
+videos/atelier/scripts/
+__pycache__/
