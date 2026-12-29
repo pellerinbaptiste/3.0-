@@ -14,17 +14,19 @@ def net(x): return [w for w in re.sub(r'[^a-z0-9 ]', ' ', unicodedata.normalize(
 def compte(x): return len(x.replace('’', "'").replace(':', ' ').replace('(', '').replace(')', '').split())
 def morceau(v, u, R):
     """meilleur essai d'une unité : son, temps de chaque mot"""
-    L = [(R[k]['bon'], R[k]['juste'], -R[k]['trou'], k) for k in (cle(v, u, e) for e in range(4)) if k in R and (C/f'{k}.npz').exists()]
+    L = [(R[k]['bon'], R[k]['ton'] >= 8, R[k]['juste'], -R[k]['trou'], k) for k in (cle(v, u, e) for e in range(4)) if k in R and (C/f'{k}.npz').exists()]
     if not L: return None
-    z = np.load(C/f'{max(L)[3]}.npz'); return z['w'].astype('float32')/32768, [x[1]/12.5 for x in json.loads(str(z['t']))]
-def serre(w):
-    """raccourcit les silences trop longs sans toucher à la voix ; renvoie aussi la correspondance des temps"""
-    I = librosa.effects.split(w, top_db=40, frame_length=1024, hop_length=120); o, A, B, n, m = [], [0.], [0.], 0, int(.012*SR); p = None
+    z = np.load(C/f'{max(L)[-1]}.npz'); return z['w'].astype('float32')/32768, [x[1]/12.5 for x in json.loads(str(z['t'])) if x[0]]
+def serre(w, F=()):
+    """règle les silences sans toucher à la voix : nets aux fins de phrase (F : [(instant, change de voix)]), courts ailleurs ; renvoie aussi la correspondance des temps"""
+    I = librosa.effects.split(w, top_db=40, frame_length=1024, hop_length=120); o, A, B, n, m = [], [0.], [0.], 0, int(.012*SR); p = None; pris = set()
     for a, b in I:
         if p is not None:
-            g = a-p; k = int(min(g, .2*SR + max(0, g-.2*SR)*.35)); x, y = w[p:p+k//2].copy(), w[a-(k-k//2):a].copy()
-            if k < g and len(x) > m and len(y) > m: x[-m:] *= np.linspace(1, 0, m); y[:m] *= np.linspace(0, 1, m)
-            o += [x, y]; n += len(x)+len(y)
+            g = a-p; k = int(min(g, .2*SR + max(0, g-.2*SR)*.35)); j = next((j for j, (t, _) in enumerate(F) if j not in pris and g > .08*SR and p/SR-.15 <= t <= a/SR+.15), None)
+            if j is not None: pris.add(j); k = int(min(max(g, (.42 if F[j][1] else .55)*SR), (.6 if F[j][1] else .8)*SR))
+            vide = max(0, k-g); x, y = w[p:p+min(k, g)//2].copy(), w[a-(min(k, g)-min(k, g)//2):a].copy()
+            if k != g and len(x) > m and len(y) > m: x[-m:] *= np.linspace(1, 0, m); y[:m] *= np.linspace(0, 1, m)
+            o += [x, np.zeros(vide, 'float32'), y]; n += len(x)+vide+len(y)
         A.append(a/SR); B.append(n/SR); o.append(w[a:b]); n += b-a; A.append(b/SR); B.append(n/SR); p = b
     return np.concatenate(o), lambda t: float(np.interp(t, A, B))
 def niveau(w):
@@ -35,7 +37,8 @@ def monte(v, R, ch):
     if None in M: return None
     for u, (w, t) in zip(U, M):
         T, q0, pos = tours(v, u); tot = sum(compte(x) for x in T); t = (t + [len(w)/SR]*tot)[:tot] + [len(w)/SR]
-        w, f = serre(w); t = [f(x) for x in t]
+        MM = [(y, i, j == len(x)-1) for i, x in enumerate([z.replace('’', "'").replace(':', ' ').replace('(', '').replace(')', '').split() for z in T]) for j, y in enumerate(x)]
+        w, f = serre(w, [(t[i+1], b) for i, (y, _, b) in enumerate(MM[:-1]) if y[-1] in '.?!…' and len(y) > 2]); t = [f(x) for x in t]
         # même niveau pour les deux voix : un gain par voix, changé dans le silence entre deux répliques
         B = [0]; c = 0
         for x in T: c += compte(x); B.append(c)

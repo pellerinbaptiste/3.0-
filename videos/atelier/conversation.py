@@ -5,6 +5,7 @@ from pathlib import Path
 from num2words import num2words
 ICI = Path(__file__).resolve().parent
 FEMME, HOMME = '10087_11650_000028-0002_enhanced.wav', '5790_4893_000052-0001_enhanced.wav'
+PAUSE, TEMP, CFG = .3, .9, 2.5  # pause ajoutée aux points (s), liberté du ton, poids du texte et de la voix
 def dit(x):
     x = re.sub(r'\{[^~}]*~([^}]*)\}', r'\1', x)
     x = re.sub(r'(\d+),(\d+)', lambda m: num2words(int(m[1]), lang='fr') + ' virgule ' + num2words(int(m[2]), lang='fr'), x).replace('%', 'pour cent')
@@ -44,14 +45,19 @@ def tours(v, u):
         if T and T[-1][0] == q: T[-1][1] += ' ' + x
         else: T.append([q, x])
     return [t[1] for t in T], T[0][0], P
-def cle(v, u, essai=0): t, q, _ = tours(v, u); return hashlib.sha1(json.dumps([q, t, essai, FEMME, HOMME]).encode()).hexdigest()[:16]
+def joue(x):
+    """texte envoyé à la voix (mêmes mots) : vraie pause à chaque fin de phrase, petites réactions exclamées"""
+    x = re.sub(r'\s*:\s+', ', ', x)
+    x = re.sub(r"(^|[.?!] )((?:Ah |Bah |Ben |Mais )*(?:[Oo]ui|[Nn]on|[Vv]oilà|[Ee]xactement|[Dd]'accord|[Bb]ravo|[Pp]iège|[Ff]aux|[Tt]out à fait|[Cc]arrément))\.(?= |$)", r'\1\2!', x)
+    return re.sub(r'(?<=[^\s.][^\s.])([.?!…]+) (?=\S)', rf'\1 <break time="{PAUSE}s"/> ', x)
+def cle(v, u, essai=0): t, q, _ = tours(v, u); return hashlib.sha1(json.dumps([q, t, essai, FEMME, HOMME, PAUSE, TEMP, CFG]).encode()).hexdigest()[:16]
 if __name__ == '__main__':
     import torch, numpy as np
     from moshi.models.loaders import CheckpointInfo
     from moshi.models.tts import TTSModel
     M, C, N = Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3]); C.mkdir(exist_ok=True); torch.set_num_threads(4)
     ck = CheckpointInfo.from_hf_repo('kyutai/tts-1.6b-en_fr', M/'dsm.safetensors', M/'tokenizer-e351c8d8-checkpoint125.safetensors', M/'tokenizer_spm_8k_en_fr_audio.model', M/'config.json')
-    m = TTSModel.from_checkpoint_info(ck, n_q=32, temp=.7, cfg_coef=2., device='cpu', dtype=torch.bfloat16, padding_bonus=.3); m.cfg_coef = 1.
+    m = TTSModel.from_checkpoint_info(ck, n_q=32, temp=TEMP, cfg_coef=2., device='cpu', dtype=torch.bfloat16, padding_bonus=.3); m.cfg_coef = 1.
     vo = lambda q: M/f'v/{FEMME if q == "F" else HOMME}.1e68beda@240.safetensors'
     while not (C/'STOP').exists():
         A = []  # à faire, dans l'ordre demandé ; refaire.json : clés à rejouer (essai suivant)
@@ -72,7 +78,7 @@ if __name__ == '__main__':
         d = A[0]; A.sort(key=lambda a: a[3])  # longueurs proches ensemble, autour du plus ancien en attente
         j = max(0, min(A.index(d) - N//2, len(A) - N)); B = A[j:j+N]; t0 = time.time(); torch.manual_seed(int(B[0][0][:6], 16))
         with torch.no_grad():
-            r = m.generate([m.prepare_script(b[1], padding_between=0) for b in B], [m.make_condition_attributes([vo(b[2]), vo('H' if b[2] == 'F' else 'F')], 1.5) for b in B], cfg_is_no_prefix=False, cfg_is_no_text=False)
+            r = m.generate([m.prepare_script([joue(x) for x in b[1]], padding_between=0) for b in B], [m.make_condition_attributes([vo(b[2]), vo('H' if b[2] == 'F' else 'F')], CFG) for b in B], cfg_is_no_prefix=False, cfg_is_no_text=False)
             W = []
             with m.mimi.streaming(len(B)):
                 for f in r.frames[m.delay_steps:]: W.append(m.mimi.decode(f[:, 1:]))
