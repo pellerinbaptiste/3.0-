@@ -90,7 +90,7 @@ const VIDEO = (() => {
     if (v0 && j && t > v0.d * .9) api.vu(v0.mat, v0.i);
     if (visible()) {
       const { z, v } = E, moi = v === v0, x = moi ? t : 0; z.classList.toggle('joue', moi && j); z.classList.toggle('entame', moi && (j || t > 0)); z.classList.toggle('sansst', !st); z.classList.toggle('charge', moi && j && A.readyState < 3);
-      const aff = moi && (j || t > 0) ? x : 2.6; E.sc.plateau.classList.toggle('affiche', !(moi && (j || t > 0))); E.sc.va(aff, sec === true);
+      const aff = moi && (j || t > 0) ? x : 2.6; E.sc.plateau.classList.toggle('affiche', !(moi && (j || t > 0))); E.sc.plateau.classList.toggle('arrete', !(moi && j)); E.sc.va(aff, sec === true);
       z.querySelectorAll('.vseg b').forEach((b, i) => { const a = v.s[i].t, f = v.s[i + 1]?.t ?? v.d; b.style.transform = `scaleX(${Math.max(0, Math.min(1, (x - a) / (f - a)))})`; });
       const r = z.querySelector('input[type=range]'); if (document.activeElement !== r || !r.matches(':active')) r.value = Math.floor(x); r.setAttribute('aria-valuetext', mn(x) + ' sur ' + mn(v.d));
       z.querySelector('.vt').textContent = mn(x) + ' / ' + mn(v.d); const p = z.querySelector('.vp'), e = moi && j ? 'pause' : 'joue'; if (p.dataset.e !== e) { p.dataset.e = e; p.innerHTML = g(e); p.setAttribute('aria-label', e === 'pause' ? 'Pause' : 'Lecture'); }
@@ -118,6 +118,7 @@ const VIDEO = (() => {
   /* ---------- La page « Vidéos » ---------- */
   function ecoute(l, t = 0) { file = l; const v = l[0]; if (v0 === v && temps() > 0) lance(); else va(v, t, true); peint(true); }
   const matieres = () => Object.keys(T).filter(m => Object.keys(T[m]).length), toutes = m => Object.keys(T[m] || {}).flatMap(c => liste(m, c));
-  function affiche(c, v) { return `<span class="vaff" style="--fo:${v.c[0]};--cl:${v.c[1]};--vi:${v.c[2]}" aria-hidden="true">${ic(v.s[0].a[0])}</span>`; }
+  const dessin = v => { const x = window.DESSINS?.[v.mat]?.[v.i]?.[0]; return x ? DESSIN.dessine(x, v.c, 'xMidYMid slice') : ''; };
+  function affiche(c, v) { return `<span class="vaff" style="--fo:${v.c[0]};--cl:${v.c[1]};--vi:${v.c[2]}" aria-hidden="true">${dessin(v) || ic(v.s[0].a[0])}</span>`; }
   return { liste, video, section, min, montre, ecoute, matieres, toutes, duree, mn, affiche, page, chap, en: () => ({ v: v0, joue: joue(), t: temps() }), pause: () => A.pause(), relie: o => { api = { ...api, ...o }; }, partout: (v, l, t) => { file = l; va(v, t, true); }, audio: A };
 })();
