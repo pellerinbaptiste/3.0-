@@ -21,9 +21,9 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:
 const E=p=>{p=Math.max(0,Math.min(1,p));return 1-(1-p)**3},$h=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 let SC=[],T,IC;const ic=n=>IC[n];
 function init(v,t,icons){T=t;IC=icons;const r=document.body.style;r.setProperty('--f',v.fond);r.setProperty('--c',v.clair);r.setProperty('--v',v.vif);
-const sig=`<div class="sig" >Droit, ${v.n=='Examen'?'examen':'chapitre '+v.n}</div>`;
+const sig=`<div class="sig" >Droit, ${v.n=='Examen'?'examen':'chapitre '+v.n+(v.p?', partie '+v.p:'')}</div>`;
 v.s.forEach((s,i)=>{const d=document.createElement('div');let h='',c='';const P=s.b.map((b,j)=>[j,Array.isArray(b)?b[1]:null]).filter(x=>x[1]),a=j=>`data-b="${j}"`,sp=x=>x.split('|').map($h);
-if(s.k=='titre'){c='titre n';h=`<div class="dis" data-pop data-b="0">${ic(s.i)}</div><div class="no" data-b="0" data-d=".25">${v.n=='Examen'?'Examen':'Chapitre '+v.n}</div><h1 data-b="0" data-d=".4">${$h(v.nom)}</h1>`}
+if(s.k=='titre'){c='titre n';h=`<div class="dis" data-pop data-b="0">${ic(s.i)}</div><div class="no" data-b="0" data-d=".25">${v.n=='Examen'?'Examen':'Chapitre '+v.n+(v.p?', partie '+v.p:'')}</div><h1 data-b="0" data-d=".4">${$h(v.nom)}</h1>`}
 if(s.k=='liste'||s.k=='arret'){c=s.k;h=`<div class="vol"><div data-b="0">${ic(s.i)}</div><h2 data-b="0" data-d=".15"${/\S{15}/.test(s.t)?" style=font-size:40px":""}>${$h(s.t)}</h2>${s.d?`<small data-b="0" data-d=".3">${$h(s.d)}</small>`:''}</div><div class="dr">`+P.map(([j,p])=>{const x=sp(p);return s.k=='liste'?`<div class="li" data-r ${a(j)}><div class="ic">${ic(x[0])}</div><div><b>${x[1]}</b>${x[2]?`<span>${x[2]}</span>`:''}</div></div>`:`<div class="ar" data-r ${a(j)}><i>${x[0]}</i><p>${x[1]}</p></div>`}).join('')+'</div>'}
 if(s.k=='duel'){c='du';h=`<h2 data-b="0">${$h(s.t)}</h2>`+[0,1].map(k=>`<div class="d"><h3 data-b="0" data-d="${.2+k*.15}">${$h(s.h[k])}</h3>${P.map(([j,p])=>p[k]?`<p data-r ${a(j)} data-d="${p[0]&&p[1]?k*.25:0}">${$h(p[k])}</p>`:'').join('')}</div>`).join('')}
 if(s.k=='pyr'){c='py';const n=P.length;h=`<h2 data-b="0">${$h(s.t)}</h2><div class="pl">`+P.map(([j,p],q)=>`<div data-w ${a(j)} style="width:${36+64*q/(n-1)}%">${$h(p)}</div>`).join('')+'</div>'}

@@ -1,6 +1,7 @@
 // Rendu : node rendu.js <dossier de travail> <id> [apercu]. Le dossier contient <id>.wav, <id>.json, fonts/ et icones/
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
-const [D, id, ap] = process.argv.slice(2), V = require('./scenarios-droit.js')[id], T = JSON.parse(fs.readFileSync(`${D}/${id}.json`));
+const [D, id, ap] = process.argv.slice(2), V = { ...require('./scenarios-droit.js'), ...require('./scenarios-droit2.js') }[id], T = JSON.parse(fs.readFileSync(`${D}/${id}.json`));
+V.p = id.split('-')[1]; // partie du chapitre, pour les vidéos par section
 (async () => {
   const IC = {}; for (const f of fs.readdirSync(D + '/icones')) IC[f.slice(0, -4)] = fs.readFileSync(`${D}/icones/${f}`, 'utf8').replace(/<!--.*?-->/gs, '').replace(/ (class|width|height|stroke-width)="[^"]*"/g, (m, a, o, s) => o < s.indexOf('>', s.indexOf('<svg')) ? '' : m);
   const h = `${D}/${id}.html`; fs.writeFileSync(h, fs.readFileSync(__dirname + '/scene.html', 'utf8').replaceAll('FONTS', 'file://' + D + '/fonts'));
