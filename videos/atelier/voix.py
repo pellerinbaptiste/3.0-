@@ -6,7 +6,7 @@ import numpy as np, sherpa_onnx as so
 from num2words import num2words
 from piper import PiperVoice
 T, W, P, S, ids = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:]
-VOIX, PRISES = 2, 6
+VOIX, PRISES = 2, 8
 ici = os.path.dirname(os.path.abspath(__file__))
 V = json.loads(subprocess.check_output(['node', '-e', f"console.log(JSON.stringify(require('{ici}/scenarios-droit.js')))"]))
 f = lambda n: f'{T}/{n}'
