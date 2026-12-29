@@ -237,7 +237,7 @@ function draw() {
   if (v === 'accueil') {
     const n = dues().length; drawPosts($('posts'));
     if (!$('shelf').children.length) { // tuiles larges : 4 rangées pleines sur ordinateur, 8 sur téléphone
-      $('shelf').innerHTML = MATIERES.map((m, i) => `<a href="#${m.id}" data-m="${m.id}" class="${[0, 5, 6, 11].includes(i) ? 'l' : ''}" style="--c:${m.c};--i:${i}"><canvas aria-hidden="true"></canvas><b>${esc(m.nom)}</b><span></span></a>`).join('');
+      $('shelf').innerHTML = MATIERES.map((m, i) => `<a href="#${m.id}" data-m="${m.id}" class="${[0, 5, 6, 9, 10].includes(i) ? 'l' : ''}" style="--c:${m.c};--i:${i}"><canvas aria-hidden="true"></canvas><b>${esc(m.nom)}</b><span></span></a>`).join('');
       for (const a of $('shelf').children) dessiner(a.firstChild, M[a.dataset.m]);
     }
     for (const a of $('shelf').children) { const m = M[a.dataset.m], d = ready ? dues(m.id).length : 0, c = fiches(m).length, na = annales(m).length, t = !c && na ? pl(na, 'annale') : c ? `${d ? `<span class="n">${d} à revoir</span>` : ''}<span><i>${pl(c, 'chapitre')}, </i>${pl(cards(m.id).length, 'carte')}</span>` : 'Pas encore de cours'; if (a.dataset.t !== t) { a.dataset.t = t; a.lastChild.innerHTML = t; } }

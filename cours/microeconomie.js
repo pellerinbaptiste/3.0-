@@ -1,4 +1,4 @@
-// Fiches de méthode et corrigés rédigés par Claude à partir des sujets de CC. Ce ne sont pas les cours du professeur.
+// Fiches de méthode et corrigés rédigés par Claude à partir des sujets de CC. Le cours lui-même est dans cours/microeconomie-cours.js (privé).
 {
 const box = (t, h) => `<div class="box"><h5>${t}</h5>${h}</div>`, f = h => `<p class="f">${h}</p>`;
 ajoute('microeconomie', [

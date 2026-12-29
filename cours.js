@@ -36,7 +36,8 @@ const PLUS_TARD = ['enjeux-ecologiques'];
 const ajoute = (id, chapitres) => MATIERES.find(m => m.id === id).chapitres.push(...chapitres);
 // Post-it collés d'avance. Une fois modifiés ou retirés sur le site, c'est la version de l'élève qui compte.
 const POSTITS = [
-  { id: 'post_macro1', m: 'macroeconomie', txt: 'Envoyer le dossier 1 à Claude.' }
+  { id: 'post_macro1', m: 'macroeconomie', txt: 'Envoyer le dossier 1 à Claude.' },
+  { id: 'post_micro1', m: 'microeconomie', txt: 'Il manque la fin du cours de micro (chapitre 4, l\'épargne).' }
 ];
 // Partiels : la semaine qui suit celle du 4 janvier, selon l'élève.
 const EXAMENS = { debut: '2027-01-11', fin: '2027-01-16' };
