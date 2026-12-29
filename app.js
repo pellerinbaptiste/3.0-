@@ -59,7 +59,7 @@ $('undo').onclick = () => { last.undo?.(); $('toast').hidden = true; };
 function remove(id, t) { const o = D[id]; put(id, null); toast(t, () => put(id, o)); }
 
 /* ---------- Lecture ---------- */
-const rows = k => Object.entries(D).filter(([, o]) => o.k === k).map(([id, o]) => ({ id, ...o }));
+const rows = k => Object.entries(D).filter(([, o]) => o.k === k && !PLUS_TARD.includes(o.m)).map(([id, o]) => ({ id, ...o }));
 const BASE = MATIERES.flatMap(x => x.chapitres.flatMap(c => c.cartes.map(k => ({ ...k, m: x.id, ci: c.id, ch: c.titre }))));
 let memo = { ver: -1 };
 function index() { // recalculé seulement quand les données changent

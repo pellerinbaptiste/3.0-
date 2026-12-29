@@ -28,10 +28,11 @@ const MATIERES = [
     ['QCM Tocqueville, Marx et Weber', A + 'ETB6vXQwxZAQVqjVv9f23v'],
     ['QCM Tocqueville et Marx', A + 'XepWC4n88Vj3wzE5c2vxxW'],
     ['QCM Tocqueville', A + 'WfevmJjoc2HaoQ4QChNv4P']] },
-  { id: 'enjeux-ecologiques', nom: 'Enjeux écologiques', c: '#14724a', chapitres: [], pages: [] },
   { id: 'anglais', nom: 'Anglais', c: '#4c6d14', chapitres: [], pages: [
     ["Vocabulaire d'anglais", A + '4PEZEGYac33zJ6XG3ayZdS']] }
 ];
+// Matières du second semestre, retirées du site : ce que l'élève y avait noté reste enregistré mais n'est plus affiché.
+const PLUS_TARD = ['enjeux-ecologiques'];
 const ajoute = (id, chapitres) => MATIERES.find(m => m.id === id).chapitres.push(...chapitres);
 // Post-it collés d'avance. Une fois modifiés ou retirés sur le site, c'est la version de l'élève qui compte.
 const POSTITS = [
