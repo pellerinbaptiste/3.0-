@@ -1,17 +1,22 @@
 # Fabrique la voix des vidéos à deux (scenarios-droit2.js) : un fichier audio par vidéo et les durées de chaque temps et réplique.
-# Voix : Pocket TTS (Kyutai, CC BY 4.0), modèle français. HF_HUB_DISABLE_XET=1 si les gros fichiers ne passent pas.
-# Usage : python dialogue.py <dossier Whisper> <modèle Piper français, pour la phonétique> <sortie> d1 d2…
+# Voix A : Pocket TTS (Kyutai, CC BY 4.0), modèle français. Voix B : Supertonic 3 (voix 5), sans accent dans les répliques courtes. HF_HUB_DISABLE_XET=1 si les gros fichiers ne passent pas.
+# Usage : python dialogue.py <dossier Supertonic 3> <dossier Whisper> <modèle Piper français, pour la phonétique> <sortie> d1 d2…
 # Chaque phrase est dite plusieurs fois ; la prise la mieux comprise par la transcription est gardée.
 import sys, json, re, subprocess, wave, os, difflib, hashlib
 import numpy as np, sherpa_onnx as so, torch, zlib
 from pocket_tts import TTSModel
+from scipy.signal import resample_poly
 from num2words import num2words
 from piper import PiperVoice
-W, P, S, ids = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
-VOIX, PRISES = {'A': 'estelle', 'B': 'jean'}, 5
+ST, W, P, S, ids = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:]
+VOIX, PRISES = {'A': 'estelle', 'B': 'supertonic-5'}, 5
 ici = os.path.dirname(os.path.abspath(__file__))
 V = json.loads(subprocess.check_output(['node', '-e', f"console.log(JSON.stringify(require('{ici}/scenarios-droit2.js')))"]))
-torch.set_num_threads(1); tts = TTSModel.load_model(language='french_24l'); ETAT = {k: tts.get_state_for_audio_prompt(v) for k, v in VOIX.items()}; sr = tts.sample_rate
+torch.set_num_threads(1); tts = TTSModel.load_model(language='french_24l'); ETAT = tts.get_state_for_audio_prompt(VOIX['A']); sr = tts.sample_rate
+f = lambda n: f'{ST}/{n}'
+st = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(num_threads=1, supertonic=so.OfflineTtsSupertonicModelConfig(f('duration_predictor.int8.onnx'), f('text_encoder.int8.onnx'), f('vector_estimator.int8.onnx'), f('vocoder.int8.onnx'), f('tts.json'), f('unicode_indexer.bin'), f('voice.bin')))))
+g = so.GenerationConfig(); g.sid = 5; g.speed = 1.05; g.num_steps = 14; g.extra = {'lang': 'fr'}
+def voixB(x): o = st.generate(x, g); return resample_poly(np.array(o.samples, 'float32'), sr, o.sample_rate).astype('float32')
 asr = so.OfflineRecognizer.from_whisper(encoder=W+'/small-encoder.int8.onnx', decoder=W+'/small-decoder.int8.onnx', tokens=W+'/small-tokens.txt', language='fr', num_threads=1)
 esp = PiperVoice.load(P)
 mots = lambda x: re.sub(r'\d+', lambda m: num2words(int(m[0]), lang='fr'), x)  # dates en toutes lettres, sinon la voix bafouille
@@ -19,7 +24,7 @@ def dit(x): return mots(re.sub(r'\{[^~}]*~([^}]*)\}', r'\1', x))
 def lu(x): return re.sub(r'\{([^~}]*)~[^}]*\}', r'\1', x)
 def sons(x): return re.sub(r"[^a-zɑɛɔəøœʁʃʒɲŋɥ̃]", '', ''.join(sum(esp.phonemize(mots(x)), [])).lower())
 def prise(v, x):
-    a = tts.generate_audio(ETAT[v], x, copy_state=True).numpy().astype('float32'); a = a/np.abs(a).max()*.9
+    a = voixB(x) if v == 'B' else tts.generate_audio(ETAT, x, copy_state=True).numpy().astype('float32'); a = a/np.abs(a).max()*.9
     k = np.flatnonzero(np.abs(a) > .02); a = a[max(0, k[0]-int(sr*.05)):k[-1]+int(sr*.12)]
     n = int(sr*.02); a[:n] *= np.linspace(0, 1, n); a[-n:] *= np.linspace(1, 0, n); return a*.09/np.sqrt(np.mean(a**2))
 def son(v, x):
