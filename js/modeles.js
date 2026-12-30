@@ -4,7 +4,8 @@
 const {sin, cos, PI, abs, sign, pow, min, max, floor} = Math, T2 = PI * 2, V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // ---------- formes : une grille (u fermé, v ouvert) -> géométrie lisse ----------
-function grid(nu, nv, f) {
+let QL = 1; const hq = n => max(3, Math.round(n * QL)); // QL : finesse (1 vitrine, .5 combat)
+function grid(nu, nv, f) { nu = max(5, Math.round(nu * QL));
   const pos = [], idx = [];
   for (let j = 0; j <= nv; j++) for (let i = 0; i < nu; i++) pos.push(...f(i / nu, j / nv));
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * nu + i, b = j * nu + (i + 1) % nu, c = a + nu, d = b + nu; idx.push(a, b, d, a, d, c); }
@@ -18,15 +19,15 @@ function grid(nu, nv, f) {
 const cl01 = v => max(0, min(1, v));
 const sp = (v, e) => sign(v) * pow(abs(v), e);
 // S : ellipsoïde -> boîte arrondie (e1 vertical, e2 horizontal), tp = évasement vers le haut
-const S = (a, b, c, e1 = 1, e2 = 1, tp = 0, q = 0) => { const big = max(a, b, c), nu = q || (big > .2 ? 26 : big > .08 ? 16 : 10), nv = Math.ceil(nu * .62); return grid(nu, nv, (u, v) => { const h = (v - .5) * PI, w = u * T2 + PI / nu, y = sp(sin(h), e1), k = 1 + tp * y; return [a * sp(cos(h), e1) * sp(cos(w), e2) * k, b * y, c * sp(cos(h), e1) * sp(sin(w), e2) * k]; }); };
+const S = (a, b, c, e1 = 1, e2 = 1, tp = 0, q = 0) => { const big = max(a, b, c), nu = q || (big > .2 ? 26 : big > .08 ? 16 : 10), nv = hq(nu * .62); return grid(nu, nv, (u, v) => { const h = (v - .5) * PI, w = u * T2 + PI / nu, y = sp(sin(h), e1), k = 1 + tp * y; return [a * sp(cos(h), e1) * sp(cos(w), e2) * k, b * y, c * sp(cos(h), e1) * sp(sin(w), e2) * k]; }); };
 // L : tournage d'un profil [[rayon,y],...] lissé ; hard = angles nets
-const L = (pts, hard, nu = 24) => { const cv = hard ? null : new THREE.SplineCurve(pts.map(p => new THREE.Vector2(...p))), nv = hard ? pts.length - 1 : pts.length * 4; return grid(nu, nv, (u, v) => { const p = hard ? {x: pts[Math.round(v * nv)][0], y: pts[Math.round(v * nv)][1]} : cv.getPoint(v); return [max(p.x, 0) * cos(u * T2), p.y, max(p.x, 0) * sin(u * T2)]; }); };
+const L = (pts, hard, nu = 24) => { const cv = hard ? null : new THREE.SplineCurve(pts.map(p => new THREE.Vector2(...p))), nv = hard ? pts.length - 1 : hq(pts.length * 4); return grid(nu, nv, (u, v) => { const p = hard ? {x: pts[Math.round(v * nv)][0], y: pts[Math.round(v * nv)][1]} : cv.getPoint(v); return [max(p.x, 0) * cos(u * T2), p.y, max(p.x, 0) * sin(u * T2)]; }); };
 const C = (rt, rb, h, b = .02, nu = 20) => L([[0, -h / 2], [rb - b, -h / 2], [rb - b * .3, -h / 2 + b * .3], [rb, -h / 2 + b], [rt, h / 2 - b], [rt - b * .3, h / 2 - b * .3], [rt - b, h / 2], [0, h / 2]], 1, nu);
 // cap : capsule qui descend depuis l'origine
 const cap = (r0, r1, l) => { const p = []; for (let i = 0; i <= 5; i++) { const a = -PI / 2 + i * PI / 10; p.push([cos(a) * r1, -l + sin(a) * r1]); } for (let i = 0; i <= 5; i++) { const a = i * PI / 10; p.push([cos(a) * r0, sin(a) * r0]); } return L(p, 1, 14); };
 // Tb : tube effilé le long d'une courbe (mèches, cornes, racines), fl = aplatissement
-const Tb = (pts, r0, r1 = r0, fl = 1, nu = 10) => { const cv = new THREE.CatmullRomCurve3(pts.map(p => V(...p))), nv = max(8, pts.length * 5), fr = cv.computeFrenetFrames(nv), q = V(); return grid(nu, nv + 2, (u, v) => { const j = Math.round(v * (nv + 2)), i = min(nv, max(0, j - 1)), t = i / nv; cv.getPointAt(t, q); const r = j === 0 || j === nv + 2 ? 0 : (r0 + (r1 - r0) * t) * (i === 0 || i === nv ? .75 : 1), a = u * T2, N = fr.normals[i], B = fr.binormals[i]; return [q.x + r * (cos(a) * N.x + sin(a) * fl * B.x), q.y + r * (cos(a) * N.y + sin(a) * fl * B.y), q.z + r * (cos(a) * N.z + sin(a) * fl * B.z)]; }); };
-const T = (R, r, arc = T2) => new THREE.TorusGeometry(R, r, 8, 24, arc);
+const Tb = (pts, r0, r1 = r0, fl = 1, nu = 10) => { const cv = new THREE.CatmullRomCurve3(pts.map(p => V(...p))), nv = hq(max(8, pts.length * 5)), fr = cv.computeFrenetFrames(nv), q = V(); return grid(nu, nv + 2, (u, v) => { const j = Math.round(v * (nv + 2)), i = min(nv, max(0, j - 1)), t = i / nv; cv.getPointAt(t, q); const r = j === 0 || j === nv + 2 ? 0 : (r0 + (r1 - r0) * t) * (i === 0 || i === nv ? .75 : 1), a = u * T2, N = fr.normals[i], B = fr.binormals[i]; return [q.x + r * (cos(a) * N.x + sin(a) * fl * B.x), q.y + r * (cos(a) * N.y + sin(a) * fl * B.y), q.z + r * (cos(a) * N.z + sin(a) * fl * B.z)]; }); };
+const T = (R, r, arc = T2) => new THREE.TorusGeometry(R, r, max(5, hq(8)), hq(24), arc);
 const X = (pts, d, b = .02) => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(...p))), {depth: d, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 2, curveSegments: 6}); g.translate(0, 0, -d / 2); return g; };
 const starPts = (n, R, r) => Array.from({length: n * 2}, (_, i) => { const a = i * PI / n + PI / 2, q = i % 2 ? r : R; return [cos(a) * q, sin(a) * q]; });
 
@@ -54,26 +55,45 @@ vec2 mat(vec3 p, float t, float px){ // x : relief 0..1, y : teinte ~1
   if (t < 10.5) { vec2 q = vec2(a * 5.5, p.y * 11.); float ro = floor(q.y); q.x += mod(ro, 2.) * .5; vec2 g = vec2(fract(q.x) - .5, fract(q.y)); float e = smoothstep(.0, .16, g.y - abs(g.x) * abs(g.x) * 1.5), n = vn(p * vec3(60., 14., 60.)); return vec2(e * .9 + g.y * -.5 + n * .5, .8 + .16 * e + .1 * n); }
   float n = fb(p * 26.); return vec2(n * 1.3, .84 + .24 * n);
 }`;
-function dress(m, rim = 1) {
+const F0 = {value: 0};
+function dress(m, rim = 1, F = F0) {
   m.onBeforeCompile = sh => {
-    sh.vertexShader = 'attribute float tex; varying float vTex; varying vec3 vP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvTex = tex; vP = position;');
-    sh.fragmentShader = GLSL + '\n' + sh.fragmentShader
+    sh.uniforms.uF = F; sh.vertexShader = 'attribute float tex; varying float vTex; varying vec3 vP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvTex = tex; vP = position;');
+    sh.fragmentShader = 'uniform float uF;\n' + GLSL + '\n' + sh.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>\nvec2 mt = mat(vP, vTex, length(fwidth(vP))); float dose = vTex > 1.5 && vTex < 3.5 ? .55 : vTex > 5.5 && vTex < 6.5 ? .45 : vTex > 3.5 && vTex < 4.5 ? .22 : vTex > 8.5 && vTex < 9.5 ? .4 : vTex > .5 && vTex < 1.5 ? .4 : vTex > 4.5 && vTex < 5.5 ? .4 : vTex > 6.5 && vTex < 7.5 ? .3 : vTex > 10.5 ? .4 : .08; mt = mix(vec2(.5, 1.), mt, dose); diffuseColor.rgb *= mt.y;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), tA = cross(sy, normal), tB = cross(normal, sx); float det = dot(sx, tA) * (gl_FrontFacing ? 1. : -1.); float fade = 1. - smoothstep(.01, .035, length(fwidth(vP))); vec3 g = sign(det) * (dFdx(mt.x) * tA + dFdy(mt.x) * tB) * .0065 * fade; normal = normalize(abs(det) * normal - g); }`)
-      .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `float fr = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 2.6); outgoingLight += fr * (.25 + .75 * saturate(normal.y * .7 + .4)) * (diffuseColor.rgb * .7 + vec3(.05, .08, .13)) * ${rim.toFixed(2)};
+      .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `float fr = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 2.6); outgoingLight += fr * (.25 + .75 * saturate(normal.y * .7 + .4)) * (diffuseColor.rgb * .7 + vec3(.05, .08, .13)) * ${rim.toFixed(2)}; outgoingLight = mix(outgoingLight, vec3(1.), uF);
         gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
   }; return m;
 }
-function mats() {
-  if (M) return M;
-  const std = (r, m, e) => dress(new THREE.MeshStandardMaterial({vertexColors: true, roughness: r, metalness: m, envMapIntensity: e}));
+function jeu(F, sk) {
+  const std = (r, m, e) => dress(new THREE.MeshStandardMaterial({vertexColors: true, roughness: r, metalness: m, envMapIntensity: e, skinning: sk}), 1, F);
   // contour repoussé derrière le perso : seule la silhouette est cernée
-  const line = new THREE.MeshBasicMaterial({color: 0x0d0716, side: THREE.BackSide});
-  line.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `vec4 mvPosition = modelViewMatrix * vec4(position, 1.); vec3 nn = normalize(normalMatrix * normal); mvPosition.xyz += nn * (.013 + .0027 * -mvPosition.z);
+  const line = new THREE.MeshBasicMaterial({color: 0x0d0716, side: THREE.BackSide, skinning: sk});
+  line.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `vec3 nl = normal;
+    #ifdef USE_SKINNING
+      nl = mat3(bindMatrixInverse) * mat3(boneMatX) * nl;
+    #endif
+    vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.); vec3 nn = normalize(normalMatrix * nl); mvPosition.xyz += nn * (.012 + .0011 * -mvPosition.z);
     gl_Position = projectionMatrix * mvPosition; vec4 far = projectionMatrix * vec4(mvPosition.xyz * (1. + .75 / -mvPosition.z), 1.); gl_Position.z = far.z / far.w * gl_Position.w;`); };
   const m = std(.66, 0, .5);
-  return M = {m, n: m, d: m, s: std(.2, .05, 1), ds: std(.12, 0, 1.1), k: std(.3, .85, 1.35), g: new THREE.MeshBasicMaterial({vertexColors: true}), v: new THREE.MeshPhysicalMaterial({vertexColors: true, roughness: .06, metalness: 0, transparent: true, opacity: .3, envMapIntensity: 1.8, depthWrite: false}), line};
+  return {m, n: m, d: m, s: std(.2, .05, 1), ds: std(.12, 0, 1.1), k: std(.3, .85, 1.35), g: new THREE.MeshBasicMaterial({vertexColors: true, skinning: sk}), v: new THREE.MeshPhysicalMaterial({vertexColors: true, roughness: .06, metalness: 0, transparent: true, opacity: .3, envMapIntensity: 1.8, depthWrite: false, skinning: sk}), line};
+}
+const mats = () => M || (M = jeu(F0, false));
+// Version combat : maillage allégé, un seul objet animé par matière (peu d'appels de dessin)
+function combat(id) {
+  mats(); QL = .5; let R; try { R = window.ATELIER.build(id); } finally { QL = 1; }
+  const F = {value: 0}, mt = jeu(F, true), os = Object.values(R.b), by = {};
+  os.forEach((b, i) => { for (const c of b.children.slice()) if (c.isMesh) { const k = c.material === M.line ? 'line' : c.material === M.m ? 'm' : Object.keys(M).find(q => M[q] === c.material); (by[k] = by[k] || []).push([c.geometry, i]); b.remove(c); } });
+  const sq = new THREE.Skeleton(os, os.map(() => new THREE.Matrix4()));
+  for (const k in by) { let nv = 0, ni = 0; for (const [g] of by[k]) { nv += g.attributes.position.count; ni += g.index.count; }
+    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), K = new Float32Array(nv * 3), X = new Float32Array(nv), J = new Uint8Array(nv * 4), W = new Float32Array(nv * 4), I = new Uint32Array(ni); let a = 0, b = 0;
+    for (const [g, i] of by[k]) { const q = g.attributes, n = q.position.count; P.set(q.position.array, a * 3); N.set(q.normal.array, a * 3); K.set(q.color.array, a * 3); X.set(q.tex.array, a); for (let v = a; v < a + n; v++) { J[v * 4] = i; W[v * 4] = 1; } const x = g.index.array; for (let v = 0; v < x.length; v++) I[b + v] = x[v] + a; a += n; b += x.length; }
+    const G = new THREE.BufferGeometry(), at = (n, ar, s) => G.setAttribute(n, new THREE.BufferAttribute(ar, s)); at('position', P, 3); at('normal', N, 3); at('color', K, 3); at('tex', X, 1); at('skinIndex', J, 4); at('skinWeight', W, 4); G.setIndex(new THREE.BufferAttribute(I, 1));
+    const m = new THREE.SkinnedMesh(G, mt[k]); m.frustumCulled = false; m.castShadow = k !== 'line' && k !== 'v' && k !== 'g'; R.b.root.add(m); m.bind(sq, new THREE.Matrix4()); }
+  R.flash = F; R.mt = mt; R.libere = () => { R.b.root.traverse(o => o.isMesh && o.geometry.dispose()); sq.dispose(); new Set(Object.values(mt)).forEach(m => m.dispose()); };
+  return R;
 }
 const col = h => new THREE.Color(h).convertSRGBToLinear();
 const NOLINE = {v: 1, d: 1, ds: 1};
@@ -128,7 +148,7 @@ function front(R, n) {
   return (x, y) => { let z = -9; for (const {a, i, b} of B) { if (x < b.min.x || x > b.max.x || y < b.min.y || y > b.max.y) continue; const N = i ? i.length : a.count; for (let k = 0; k < N; k += 3) { const p = i ? i[k] : k, q = i ? i[k + 1] : k + 1, r = i ? i[k + 2] : k + 2, x1 = a.getX(p), x2 = a.getX(q), x3 = a.getX(r); if ((x1 < x && x2 < x && x3 < x) || (x1 > x && x2 > x && x3 > x)) continue; const y1 = a.getY(p), y2 = a.getY(q), y3 = a.getY(r), d = (y2 - y3) * (x1 - x3) + (x3 - x2) * (y1 - y3); if (abs(d) < 1e-9) continue; const u = ((y2 - y3) * (x - x3) + (x3 - x2) * (y - y3)) / d, v = ((y3 - y1) * (x - x3) + (x1 - x3) * (y - y3)) / d, w = 1 - u - v; if (u < -1e-4 || v < -1e-4 || w < -1e-4) continue; z = max(z, u * a.getZ(p) + v * a.getZ(q) + w * a.getZ(r)); } } if (z < -8) return last; return last = z; };
 }
 // patch : surface entre deux courbes lo(t) et hi(t), t de -1 à 1, collée à la peau
-function patch(R, n, F, x0, w, hi, lo, lift, c, k = 'd', dome = 0, nu = 18, nv = 8) {
+function patch(R, n, F, x0, w, hi, lo, lift, c, k = 'd', dome = 0, nu = 18, nv = 8) { nu = hq(nu); nv = hq(nv);
   const pos = [], idx = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const t = -sin(PI / 2 * (1 - 2 * i / nu)), v = j / nv, a = lo(t), b = max(a, hi(t)), x = x0 + t * w, y = a + (b - a) * v; pos.push(x, y, F(x, y) + lift + dome * sin(v * PI) * Math.sqrt(max(0, 1 - t * t))); }
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, d = a + nu + 1; idx.push(a, b, d + 1, a, d + 1, d); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); R.parts[n].push({g, c, k, t: 0});
@@ -154,7 +174,7 @@ function eyes(R, y, z, g, r, o = {}) { const n = o.bone || 'head', F = o.F || fr
     if (o.brow) { const w = r * (o.bw || 1.0), by = y + r * (o.by ?? 1.62), ba = (o.ba ?? .3) * .75, bx = x - s * r * .04; M(bx, w, X => { const t = s * (X - bx) / w; return by + t * ba * r + r * (.24 - .08 * t) * (o.bh || 1) + (1 - t * t) * r * .08; }, X => { const t = s * (X - bx) / w; return by + t * ba * r - r * (.24 - .17 * t) * (o.bh || 1); }, .02, o.brow, 'd', .02, 12); } } }
 const cl1 = v => max(-1, min(1, v));
 // mèche : lame large et pointue qui suit le crâne, avec une arête centrale
-const meche = (pts, w, ep = .4, ctr = [0, .4, -.05]) => { const cv = new THREE.CatmullRomCurve3(pts.map(p => V(...p))), nv = 20, c = V(...ctr), P = V(), A = V(), N = V(), B = V(); return grid(12, nv, (u, v) => { cv.getPoint(v, P); cv.getTangent(v, A); N.copy(P).sub(c); N.addScaledVector(A, -N.dot(A)).normalize(); B.crossVectors(A, N); const k = w * (v < .3 ? Math.sqrt(sin(v / .3 * PI / 2)) : 1) * pow(max(0, 1 - pow(v, 2.4)), .75), a = u * T2, x = cos(a) * k, y = sin(a), h = (y > 0 ? pow(1 - abs(cos(a)) * .92, .8) : y * .5) * k * ep; return [P.x + B.x * x + N.x * h, P.y + B.y * x + N.y * h, P.z + B.z * x + N.z * h]; }); };
+const meche = (pts, w, ep = .4, ctr = [0, .4, -.05]) => { const cv = new THREE.CatmullRomCurve3(pts.map(p => V(...p))), nv = hq(20), c = V(...ctr), P = V(), A = V(), N = V(), B = V(); return grid(12, nv, (u, v) => { cv.getPoint(v, P); cv.getTangent(v, A); N.copy(P).sub(c); N.addScaledVector(A, -N.dot(A)).normalize(); B.crossVectors(A, N); const k = w * (v < .3 ? Math.sqrt(sin(v / .3 * PI / 2)) : 1) * pow(max(0, 1 - pow(v, 2.4)), .75), a = u * T2, x = cos(a) * k, y = sin(a), h = (y > 0 ? pow(1 - abs(cos(a)) * .92, .8) : y * .5) * k * ep; return [P.x + B.x * x + N.x * h, P.y + B.y * x + N.y * h, P.z + B.z * x + N.z * h]; }); };
 const cheveux = (R, c, l) => l.forEach(([w, ...p], i) => { R.a('head', meche(p, w), c); const o = (q, d, e) => q.map(([x, y, z], k) => { const m = V(x, y - .4, z + .05).normalize(), a = q[max(0, k - 1)], b = q[min(q.length - 1, k + 1)], s = V(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize().cross(m); return [x + m.x * e + s.x * d, y + m.y * e + s.y * d, z + m.z * e + s.z * d]; }); const a = Array.isArray(c) ? c : [c, c]; R.a('head', meche(o(p, w * .42, w * .1), w * .3, .5), [light(a[0], .28), mixc(a[0], a[1], .4)]); if (i % 2 === 0) R.a('head', meche(o(p, -w * .45, w * .06), w * .22, .5), [mixc(a[0], a[1], .7), shade(a[1], .8)]); });
 const mixc = (h, t, k) => '#' + new THREE.Color(h).lerp(new THREE.Color(t), k).getHexString(), shade = (h, k) => mixc(h, '#000000', 1 - k), light = (h, k) => mixc(h, '#ffffff', k);
 // bouche ouverte : contour, fond, langue, dents ; asymétrique pour le caractère
@@ -167,7 +187,7 @@ function skull(R, skin, o = {}) { const X = o.x || .37, Z = o.z || .35, sk = Arr
   R.a('head', cap(.12, .13, .1), skin, [0, .06, 0], undefined, 1, 'n');
   // tête d'un seul tenant : plan de face, joues et mâchoire dans la même surface, donc aucun raccord
   { const q = {mach: .74, plan: .74, front: .96, ...o}, Y = o.y || .36;
-    R.a('head', grid(56, 40, (u, v) => { const h = (v - .5) * PI, w = u * T2, y = sp(sin(h), sin(h) < 0 ? .8 : .86), ch = sp(cos(h), sin(h) < 0 ? .56 : .66), lo = cl01((-y + .1) / 1.1), hi = cl01(y), sm = lo * lo * (3 - 2 * lo), f = max(0, sin(w)), k = 1 + (q.mach - 1) * sm + (q.front - 1) * hi;
+    R.a('head', grid(56, hq(40), (u, v) => { const h = (v - .5) * PI, w = u * T2, y = sp(sin(h), sin(h) < 0 ? .8 : .86), ch = sp(cos(h), sin(h) < 0 ? .56 : .66), lo = cl01((-y + .1) / 1.1), hi = cl01(y), sm = lo * lo * (3 - 2 * lo), f = max(0, sin(w)), k = 1 + (q.mach - 1) * sm + (q.front - 1) * hi;
       return [X * ch * sp(cos(w), q.plan) * k, .36 + Y * y, Z * ch * sp(sin(w), q.plan) * (1 - .13 * sm * (f > 0 ? .4 : 1.6)) + .02 * f * sm]; }), skin, undefined, undefined, 1, 'n'); }
   if (!o.noear) for (const s of [-1, 1]) { { R.a('head', S(.05, .1, .07), skin, [s * X * .99, .34, -.03], [0, s * .5, -s * .15], 1, 'n'); if (o.oreille) R.a('head', Tb([[s * X * .96, .36, -.03], [s * (X + .1), .43, -.07], [s * (X + .2), .53, -.12]], .06, .008, .5), skin, undefined, undefined, 1, 'n'); } R.a('head', S(.03, .065, .022), dk, [s * (X * .99 + .032), .345, .012], [0, s * .8, 0], 1, 'n'); R.a('head', S(.014, .03, .02), sk, [s * (X * .99 + .046), .325, .02], [0, s * .8, 0], 1, 'n'); } if (!o.nojoue) { const F = front(R, 'head'); for (const s of [-1, 1]) { patch(R, 'head', F, s * X * .56 * min(1, (o.mach || .8) + .28), .05, ...oval(.22, .034), .003, mixc(sk, '#f0506a', .17), 'd', 0, 14, 5); patch(R, 'head', F, s * X * .56 * min(1, (o.mach || .8) + .28), .03, ...oval(.222, .02), .0045, mixc(sk, '#f0506a', .27), 'd', 0, 12, 4); } }
   if (!o.nonose) { const nc = o.nose || sk, F = front(R, 'head'), b = o.nez === 'rond', k = b ? 2.1 : o.nez === 'large' ? 1.35 : 1, y = .285, z = F(0, y);
@@ -410,5 +430,5 @@ const PLUS2 = {
   givre(R) { semis(R, 'head', [[-.2, .28, .7], [.2, .28, .7], [-.21, .24, .5], [.21, .24, .5]], .014, .014, '#d8f6ff'); R.both(n => { for (let i = 0; i < 5; i++) { const a = i * PI / 4; R.a('e' + n, Tb([[cos(a) * .1, -.1, sin(a) * .1], [cos(a) * .15, -.2, sin(a) * .15]], .035, .004), ['#ffffff', '#b8dcf4']); } }); },
   racine(R) { for (const s of [-1, 1]) R.a('head', Tb([[s * .26, .5, .24], [s * .29, .3, .24], [s * .24, .08, .24]], .014, .006), '#6a3a1c'); R.a('chest', T(.05, .012), '#6a3a1c', [-.12, .32, .19], undefined, [1, 1.4, 1]); R.a('chest', T(.024, .01), '#6a3a1c', [-.12, .32, .2], undefined, [1, 1.4, 1]); R.both((n, s) => { R.a('s' + n, S(.035, .06, .012), ['#8ae04a', '#3f9a3a'], [s * .06, -.06, .08], [0, 0, s * .8]); }); },
 };
-window.ATELIER = {D, S, L, C, T, X, Tb, starPts, put, fuse, mats, col, build: id => { ID = id; CUR = MAT[id] || {}; const R = D[id](), k = {mamie: 1.08, pixelle: 1.12, aiguille: 1.16, ombrine: 1.14, luciole: 1.14, bobine: 1.08, zeste: 1.1, fiole: 1.05}[id]; if (k) R.b.head.scale.setScalar(k); return R; }};
+window.ATELIER = {D, S, L, C, T, X, Tb, starPts, put, fuse, mats, col, combat, finesse: q => { QL = q; }, build: id => { ID = id; CUR = MAT[id] || {}; const R = D[id](), k = {mamie: 1.08, pixelle: 1.12, aiguille: 1.16, ombrine: 1.14, luciole: 1.14, bobine: 1.08, zeste: 1.1, fiole: 1.05}[id]; if (k) R.b.head.scale.setScalar(k); return R; }};
 })();
