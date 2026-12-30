@@ -221,6 +221,7 @@ function route(first) {
   if (v !== 'labo') LABO.quitte();
   cur = M[h] ? h : null;
   for (const s of ['accueil', 'matiere', 'lecteur', 'reviser', 'planning', 'recherche', 'veille', 'labo', 'videos']) $(s).hidden = s !== v;
+  VIDEO.range();
   document.querySelectorAll('header a').forEach(a => a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (v === 'reviser' && !S) begin(); else draw();
   if (v === 'recherche') $('rq').focus();

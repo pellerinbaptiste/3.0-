@@ -54,6 +54,10 @@ const VIDEO = (() => {
     if (E.v !== v) dessine(v); else { const vus = api.vus(m); z.querySelectorAll('.vnum').forEach((x, i) => x.textContent = vus.includes(l[i].i) ? '✓' : i + 1); } peint(true);
   }
   function ferme() { E?.sc?.fini(); if (E) { E.z.dataset.k = ''; } if (document.fullscreenElement) document.exitFullscreen?.(); document.body.classList.remove('vplein'); E = null; }
+  function range() { // la page a changé : si le lecteur n'est plus visible, on sort du plein écran, qui bloque le défilement
+    if (!document.body.classList.contains('vplein') || E && E.z.isConnected && !E.z.closest('[hidden]')) return;
+    document.body.classList.remove('vplein'); if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  }
   function dessine(v) {
     const { z } = E; E.sc?.fini(); E.v = v; const l = liste(...E.m), vus = api.vus(v.mat); v.ch = chap(v) + (l.length > 1 ? ', ' + (v.rg + 1) + ' sur ' + l.length : ''); z.classList.toggle('seule', l.length < 2);
     E.sc = SCENE.cree(z.querySelector('.vscene'), v, { repond: r => { if (v0 === E.v && temps() < r) { vers(r + .05); if (!joue()) lance(); } } });
@@ -120,5 +124,5 @@ const VIDEO = (() => {
   const matieres = () => Object.keys(T).filter(m => Object.keys(T[m]).length), toutes = m => Object.keys(T[m] || {}).flatMap(c => liste(m, c));
   const dessin = v => { const x = window.DESSINS?.[v.mat]?.[v.i]?.[0]; return x ? DESSIN.dessine(x, v.c, 'xMidYMid slice') : ''; };
   function affiche(c, v) { return `<span class="vaff" style="--fo:${v.c[0]};--cl:${v.c[1]};--vi:${v.c[2]}" aria-hidden="true">${dessin(v) || ic(v.s[0].a[0])}</span>`; }
-  return { liste, video, section, min, montre, ecoute, matieres, toutes, duree, mn, affiche, page, chap, en: () => ({ v: v0, joue: joue(), t: temps() }), pause: () => A.pause(), relie: o => { api = { ...api, ...o }; }, partout: (v, l, t) => { file = l; va(v, t, true); }, audio: A };
+  return { liste, video, section, min, montre, range, ecoute, matieres, toutes, duree, mn, affiche, page, chap, en: () => ({ v: v0, joue: joue(), t: temps() }), pause: () => A.pause(), relie: o => { api = { ...api, ...o }; }, partout: (v, l, t) => { file = l; va(v, t, true); }, audio: A };
 })();
