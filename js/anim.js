@@ -34,6 +34,9 @@ function apply(R, u) {
   if (u.act) pose(P, u.act.k, u.act.p, u);
   if (u.ko) { P.hips[0] = .3; P.head[0] = .4 + sin(t * 9) * .1; P.sL[0] = P.sR[0] = .1; P.head[2] = sin(t * 7) * .2; }
   const B = R.b; for (const n of J) B[n].rotation.set(P[n][0], P[n][1], P[n][2]);
+  if (R.tenue) { // arme serrée dans le poing : la lame part côté pouce, le poignet la ramène vers l'avant pour piquer
+    let k = 0; if (u.act) { const p = u.act.p, w = io(seg(p, 0, .16)) * (1 - io(seg(p, .78, 1))); k = w * ({stab: 1, dash: 1, shoot: 1, beam: 1, swing: .75, cast: .5}[u.act.k] || .1); }
+    B.aR.rotation.set(-1.3 + .35 * k, 0, u.fier ? -.12 : 0); B.hR.rotation.set(u.fier ? .1 : .3 + .6 * k, 0, 0); }
   B.hips.position.set(P.x, R.o.hip + P.y + (u.fly ? .14 + sin(t * 3) * .05 : 0), P.z); B.hips.rotation.x += P.roll;
   if (B.wL) { const v = P.flap || u.fly ? sin(t * (P.flap ? 22 : 30)) * (P.flap ? .7 : .35) : sin(t * 2.2) * .1 + r * sin(t * 12) * .25; B.wL.rotation.set(0, -v - .15, 0); B.wR.rotation.set(0, v + .15, 0); }
   if (B.pend) B.pend.rotation.z = sin(t * (r > .3 || u.act ? 9 : 4)) * .42;
