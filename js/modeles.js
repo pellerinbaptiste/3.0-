@@ -179,25 +179,23 @@ function mouler(R, vs, c, o = {}) { const cell = (o.pas || .02) / (QL < 1 ? .56 
 const lisse = (p, k = .02, o, n = 7) => { const cv = new THREE.CatmullRomCurve3(p.map(q => V(q[0], q[1], q[2]))), N = (p.length - 1) * n, pt = i => { const t = i / N, u = t * (p.length - 1), j = min(p.length - 2, floor(u)), e = u - j; return [cv.getPoint(t).toArray(), p[j][3] + (p[j + 1][3] - p[j][3]) * e]; }; return Array.from({length: N}, (_, i) => { const [a, ra] = pt(i), [b, rb] = pt(i + 1); return {o, a, b, r: [ra, rb], k: i ? .02 : k}; }); };
 // poing fermé : paume, quatre doigts repliés, pouce par-dessus
 const poing = (n, s, r = 1) => [{o: n, c: [0, -.045 * r, 0], e: [.062 * r, .075 * r, .078 * r], k: .02}, ...[0, 1, 2, 3].map(i => ({o: n, a: [-s * .012 * r, -.105 * r + i * .004, (.055 - i * .038) * r], b: [-s * .06 * r, -.075 * r, (.055 - i * .038) * r], r: [.027 * r, .024 * r], k: .012})), {o: n, a: [-s * .035 * r, -.02 * r, .07 * r], b: [-s * .075 * r, -.075 * r, .05 * r], r: [.028 * r, .022 * r], k: .014}];
-// Visage sculpté : front, pommettes, joues creusées, mâchoire et menton d'une seule surface ; regard et sourcils en volume.
-// o : larg (largeur), mach (largeur de mâchoire), ment (longueur du menton), oeil [écart, hauteur, demi-largeur, demi-hauteur], dur (inclinaison des sourcils), ep (épaisseur), nez, bouche
-function visage(R, peau, o = {}) { const {larg = 1, mach = 1, ment = 0, oeil = [.118, .345, .07, .092], dur = .3, ep = 1, nez = 1, cils = 1, sourcil = '#3a2018', levre = '#7a1830', bouche = 'coin'} = o, [ex, ey, ew, eh] = oeil, X = larg, MA = mach, sk = Array.isArray(peau) ? peau[0] : peau;
-  mouler(R, [{c: [0, .46, -.04], e: [.31 * X, .29, .31]}, {c: [0, .36, .1], e: [.275 * X, .2, .2], k: .1}, ...[1, -1].map(q => ({c: [q * .15 * X, .245, .165], e: [.105 * X, .085, .095], k: .1})), ...[1, -1].map(q => ({a: [q * .235 * X, .27, .0], b: [q * .1 * MA, .105 - ment * .5, .175], r: [.062, .05], k: .1})), {c: [0, .095 - ment, .222], e: [.066 * MA, .046, .052], k: .07}, {c: [0, .2, .14], e: [.16 * MA, .12, .14], k: .08},
-    ...[1, -1].map(q => ({c: [q * ex, ey + .005, .375], e: [.088, .078, .07], moins: 1, k: .07})), ...[1, -1].map(q => ({c: [q * .3 * X, .32, -.03], e: [.04, .082, .058], t: [0, q * .45, -q * .15], k: .02})), ...[1, -1].map(q => ({c: [q * .345 * X, .325, .012], e: [.02, .045, .03], moins: 1, k: .02})),
-    {a: [0, .345, .28], b: [0, .268, .322], r: [.014 * nez, .03 * nez], k: .035}, ...[1, -1].map(q => ({c: [q * .022 * nez, .258, .305], e: [.018 * nez, .015, .02], k: .015}))], peau, {k: 'n', os: 'head', pas: .015});
-  const F = front(R, 'head'), noir = '#160b1a';
-  for (const q of [1, -1]) { const cx = q * ex, pente = t => q * t * eh * dur * .55, haut = t => ey + eh * pow(max(0, 1 - pow(abs(t), 2.6)), .5) * .86 + pente(t), bas = t => ey - eh * pow(max(0, 1 - t * t), .5), coupe = t => min(haut(t), ey + eh * .56 + pente(t) * 1.3);
-    patch(R, 'head', F, cx, ew, t => max(coupe(t), bas(t)), bas, .004, '#ffffff', 'd', .012, 26, 10);
-    patch(R, 'head', F, cx, ew * .97, t => max(coupe(t), bas(t)), t => max(bas(t), coupe(t) - eh * .3), .0145, '#c3bfe6', 'd', .006, 22, 4);
-    { const px = cx - q * ew * .2, pw = ew * .52, py = ey - eh * .08, ph = eh * .66, E = t => (px + t * pw - cx) / ew; patch(R, 'head', F, px, pw, t => max(min(py + ph * Math.sqrt(max(0, 1 - t * t)), coupe(E(t))), bas(E(t))), t => max(py - ph * Math.sqrt(max(0, 1 - t * t)), bas(E(t))), .018, noir, 'd', .008, 20, 8); patch(R, 'head', F, px + pw * .34, pw * .27, ...oval(py + ph * .38, pw * .3), .034, '#ffffff', 'g', 0, 10, 4); }
-    // paupière : un seul trait épais, qui file vers l'extérieur
-    patch(R, 'head', F, cx + q * ew * .08, ew * 1.14, t => { const e = max(-.8, min(.8, t * 1.14 + q * .08)); return coupe(e) + eh * (.1 + .16 * cl01(.5 + q * t / 2)); }, t => { const e = max(-.8, min(.8, t * 1.14 + q * .08)); return coupe(e) - eh * .03; }, .022, noir, 'd', .007, 22, 4);
-    if (cils) for (const [a, l] of [[.0, 1], [.34, .62]]) { const x0 = cx + q * ew * 1.0, y0 = coupe(q * .8) + eh * (.12 - a), z0 = F(x0, y0) + .016; R.a('head', Tb([[x0 - q * ew * .12, y0, z0], [x0 + q * ew * .3 * l, y0 + eh * .1 * l, z0 - .004], [x0 + q * ew * .52 * l, y0 + eh * .36 * l, z0 - .02]], .011, .002, 1, 6), noir, undefined, undefined, 1, 'd'); }
-    // sourcil en relief : épais vers le nez, effilé dehors
-    { const y0 = ey + eh * 1.08, P = [[ex - ew * .98, y0 - eh * dur * .62, .021 * ep], [ex - ew * .3, y0 + eh * .0, .028 * ep], [ex + ew * .55, y0 + eh * dur * .75, .023 * ep], [ex + ew * 1.3, y0 + eh * dur * .45, .007]].map(([x, y, r]) => [q * x, y, F(q * x, y) + .006, r]); mouler(R, lisse(P, .01), sourcil, {os: 'head', pas: .01}); }
-    patch(R, 'head', F, q * .18 * X, .036, ...oval(.226, .019), .003, mixc(sk, '#f2506a', .28), 'd', 0, 14, 5); }
-  if (bouche === 'coin') { const y = .163 - ment * .4, m = t => y + .006 * t + .03 * pow(cl01((t + .1) / 1.1), 2); patch(R, 'head', F, .012, .066, t => m(t) + .0065 * (1 - .75 * abs(t)), t => m(t) - .0065 * (1 - .75 * abs(t)), .005, levre, 'd', .003, 22, 3); patch(R, 'head', F, .006, .026, t => y - .028 + .003 * (1 - t * t), t => y - .032 - .003 * (1 - t * t), .003, mixc(sk, '#8a3020', .28), 'd', 0, 10, 2); }
-  else grin(R, .165 - ment * .4, .32, .085, {h: .5, rz: .12}); }
+// Visage : un œuf lisse, sans creux. Yeux écartés, sourcils courts en relief, nez réduit à une ombre, bouche fine couleur peau.
+// o : larg (largeur), mach (bas du visage), ment (menton plus long), oeil [écart, hauteur, demi-largeur, demi-hauteur], dur (inclinaison), ep (épaisseur des sourcils), cils, bouche
+function visage(R, peau, o = {}) { const {larg = 1, mach = 1, ment = 0, oeil = [.146, .35, .086, .101], dur = .26, ep = 1, cils = 1, sourcil = '#3a2018', bouche = 'coin'} = o, [ex, ey, ew, eh] = oeil, X = larg, sk = Array.isArray(peau) ? peau[0] : peau, ombre = mixc(sk, '#7a3426', .55), trait = mixc(sk, '#3a1420', .86);
+  mouler(R, [{c: [0, .45, -.04], e: [.312 * X, .29, .315]}, {c: [0, .31, .055], e: [.288 * X, .24, .245], k: .14}, {c: [0, .185, .085], e: [.215 * X * mach, .14, .195], k: .16}, {c: [0, .105 - ment, .15], e: [.12 * mach, .06, .1], k: .13}, ...[1, -1].map(q => ({c: [q * .318 * X, .32, -.05], e: [.045, .085, .06], t: [0, q * .5, -q * .12], k: .02})), ...[1, -1].map(q => ({c: [q * .36 * X, .325, -.012], e: [.022, .048, .03], moins: 1, k: .02})), {a: [0, .33, .268], b: [0, .222, .306], r: [.012, .03], k: .05}], peau, {k: 'n', os: 'head', pas: .015});
+  const F = front(R, 'head'), noir = '#0e0812';
+  patch(R, 'head', F, 0, .04, t => .214 - .004 * t * t, t => .214 - .02 * pow(max(0, 1 - t * t), .6), .004, ombre, 'd', .002, 16, 3);
+  for (const q of [1, -1]) { const cx = q * ex, pente = t => q * t * eh * dur * .5, coupe = t => ey + eh * .74 + pente(t), [ov, bas] = oval(ey, eh), haut = t => max(bas(t), min(ov(t), coupe(t)));
+    patch(R, 'head', F, cx, ew, haut, bas, .004, '#ffffff', 'd', .01, 28, 10);
+    patch(R, 'head', F, cx, ew * .97, haut, t => max(bas(t), haut(t) - eh * .3), .0125, mixc(sk, '#e8dcff', .72), 'd', .006, 24, 4);
+    const px = cx - q * ew * .1, pw = ew * .43, py = ey + eh * .06, ph = eh * .66, E = t => (px + t * pw - cx) / ew; patch(R, 'head', F, px, pw, t => min(py + ph * Math.sqrt(max(0, 1 - t * t)), haut(E(t)) - eh * .06), t => min(py - ph * Math.sqrt(max(0, 1 - t * t)), haut(E(t))), .017, noir, 'd', .006, 22, 8);
+    // paupière : trait posé sur le haut de l'œil, qui s'épaissit et file vers la tempe
+    if (cils) { patch(R, 'head', F, cx + q * ew * .12, ew * .98, t => { const e = max(-.86, min(.86, t * .98 + q * .12)); return haut(e) + eh * (.05 + .13 * cl01(.5 + q * t / 2)); }, t => { const e = max(-.86, min(.86, t * .98 + q * .12)); return haut(e) - eh * .05; }, .019, trait, 'd', .004, 28, 4);
+      const P = [[.86, .62], [1.08, .72], [1.28, 1.08]].map(([a, b]) => { const X0 = cx + q * ew * a, Y0 = ey + eh * b; return [X0, Y0, F(X0, Y0) + .012]; }); R.a('head', Tb(P, .0125, .002, .6, 8), trait, undefined, undefined, 1, 'd'); }
+    // sourcil : barre courte aux bouts ronds, plus basse vers le nez
+    { const y0 = ey + eh * 1.2, l = ew * .74, P = [-1, 0, 1].map(e => { const X0 = cx + q * (e * l - ew * .06), Y0 = y0 + e * l * dur + (1 - e * e) * .006; return [X0, Y0, F(X0, Y0) + .002, .025 * ep * (1 - .12 * e)]; }); mouler(R, lisse(P, .01), sourcil, {os: 'head', pas: .01}); } }
+  if (bouche === 'coin') { const m = t => .137 - ment * .5 + .005 * t + .012 * t * t; patch(R, 'head', F, .008, .062, t => m(t) + .0045 * (1 - t * t), t => m(t) - .0045 * (1 - t * t), .004, ombre, 'd', .001, 24, 2); }
+  else grin(R, .14 - ment * .5, .32, .08, {h: .46, rz: .08}); }
 // ---------- anatomie commune ----------
 function hand(R, n, c, s = 1, k) { const x = n === 'hL' ? 1 : -1; R.a(n, S(.095 * s, .09 * s, .1 * s, .75, .75), c, [0, -.04 * s, 0], [0, 0, 0], 1, k); for (let i = 0; i < 3; i++) R.a(n, S(.04 * s, .036 * s, .052 * s), c, [-x * .02 * s, (-.09 + i * .005) * s, (.06 - i * .058) * s], [0, 0, 0], 1, k); R.a(n, S(.036 * s, .055 * s, .036 * s), c, [-x * .085 * s, -.035 * s, .06 * s], [.5, 0, x * .5], 1, k); }
 function arms(R, sleeve, skin, o = {}) { const w = o.w || .09; R.both(n => { R.a('s' + n, cap(w * 1.15, w, R.o.up), sleeve); R.a('e' + n, cap(w * .92, w * .82, R.o.fo), o.fore || skin); if (o.cuff) R.a('e' + n, T(w * 1.02, .03), o.cuff, [0, -R.o.fo + .04, 0], [PI / 2, 0, 0]); hand(R, 'h' + n, o.glove || skin, o.hand || 1); }); }
@@ -317,7 +315,7 @@ D.ricoche = () => { const R = rig({hip: .36, sx: .34, sy: .38, neck: .48, th: .1
   R.a('head', S(.13, .05, .1), o, [0, .55, -.1]); R.a('head', Tb([[-.42, .42, -.06], [-.2, .53, -.02], [0, .54, .0], [.2, .53, -.02], [.42, .42, -.06]], .035), o);
   R.a('aR', Tb([[0, .05, 0], [0, -.16, 0], [0, -.26, .0]], .04), ['#c4743a', '#7e411c']); for (const s of [-1, 1]) R.a('aR', Tb([[0, -.24, 0], [0, -.33, s * .11], [0, -.48, s * .15]], .042, .035), ['#c4743a', '#7e411c']); R.a('aR', Tb([[0, -.46, .15], [.04, -.26, 0], [0, -.46, -.15]], .015), '#ffeb99'); R.a('aR', S(.075, .075, .075), ['#ff7ab0', '#e02a70'], [.05, -.26, 0], undefined, 1, 's'); return R.done(); };
 
-D.aiguille = () => { const R = rig({hip: .8, th: .36, sx: .205, sy: .39, up: .25, fo: .25, lx: .085, neck: .47}), sk = '#ffd3ae', h = ['#e8344f', '#8f1636'], n1 = ['#34509e', '#1c2c60'], y = '#ffcf4a', bl = ['#ffffff', '#d9d4ec'], pa = ['#8f1636', '#6a0f28'];
+D.aiguille = () => { const R = rig({hip: .8, th: .36, sx: .205, sy: .39, up: .25, fo: .25, lx: .085, neck: .5}), sk = '#ffd3ae', h = ['#e8344f', '#8f1636'], n1 = ['#34509e', '#1c2c60'], y = '#ffcf4a', bl = ['#ffffff', '#d9d4ec'], pa = ['#8f1636', '#6a0f28'];
   // peau : cou, bras nus galbés, poings
   mouler(R, [{o: 'chest', a: [0, .36, -.01], b: [0, .56, .01], r: [.075, .07]}], sk, {k: 'n'});
   R.both((n, s) => mouler(R, [{o: 's' + n, a: [0, -.1, 0], b: [0, -.25, 0], r: [.056, .05]}, {o: 'e' + n, a: [0, 0, 0], b: [0, -.12, 0], r: [.052, .064], k: .04}, {o: 'e' + n, a: [0, -.12, 0], b: [0, -.25, 0], r: [.064, .046], k: .04}, ...poing('h' + n, s, 1.12)], sk, {k: 'n', pas: .013}));
@@ -332,12 +330,12 @@ D.aiguille = () => { const R = rig({hip: .8, th: .36, sx: .205, sy: .39, up: .25
   R.a('chest', T(.114, .026), ['#5a3a2a', '#3a2218'], [0, .045, 0], [PI / 2, 0, 0], [1.05, .95, 1.3]); R.a('chest', S(.042, .036, .016, .4, .4), y, [0, .045, .138], undefined, 1, 'k');
   // bottes
   R.both((n, s) => { mouler(R, [{o: 'k' + n, a: [0, -.22, 0], b: [0, -.36, -.005], r: [.104, .08]}, {o: 'k' + n, a: [0, -.37, -.015], b: [s * .012, -.385, .11], r: [.066, .06], k: .05}, {o: 'k' + n, c: [0, -.425, 0], coupe: -1}, {o: 'k' + n, c: [0, -.2, 0], coupe: 1}], n1, {pas: .015}); R.a('k' + n, S(.084, .02, .142, .4, .8), '#2a2038', [s * .006, -.42, .045]); R.a('k' + n, L([[.03, .02], [.105, .025], [.118, .005], [.112, -.05], [.03, -.045]], 0, 20), n1, [0, -.215, 0]); });
-  visage(R, [sk, '#ffb890'], {sourcil: h, levre: '#a3213c', mach: .74, ment: .012, ep: .72, nez: .82, oeil: [.12, .345, .076, .098], dur: .34});
+  visage(R, sk, {sourcil: h, mach: .94});
   // cheveux : quelques grosses masses nettes
   const m = (...p) => lisse(p, .018), H = l => mouler(R, l, h, {os: 'head', pas: .02});
   H([{c: [0, .53, -.09], e: [.35, .3, .3]}, {c: [0, .3, -.2], e: [.3, .28, .17], k: .08}, {c: [0, .28, .36], e: [.262, .24, .28], moins: 1, k: .03}]);
-  H(m([.17, .74, .06, .07], [-.02, .76, .2, .125], [-.24, .63, .25, .115], [-.38, .42, .17, .075], [-.43, .24, .13, .008]));
-  H(m([.14, .74, .06, .06], [.25, .66, .2, .1], [.36, .48, .17, .08], [.42, .3, .13, .008]));
+  H(m([.2, .76, .02, .07], [.0, .8, .17, .13], [-.22, .71, .21, .12], [-.36, .52, .14, .085], [-.4, .33, .1, .01]));
+  H(m([.13, .78, .04, .06], [.25, .72, .16, .1], [.36, .54, .13, .08], [.41, .36, .1, .01]));
   H([...m([-.27, .42, -.1, .1], [-.36, .2, -.09, .1], [-.36, .0, -.05, .07], [-.27, -.13, .03, .008]), ...m([.27, .42, -.1, .1], [.36, .2, -.09, .1], [.36, .0, -.05, .07], [.27, -.13, .03, .008])]);
   H([...m([0, .35, -.26, .17], [0, .1, -.32, .16], [.03, -.1, -.26, .012])]);
   H([{c: [.02, .9, -.14], e: [.17, .155, .165]}, {a: [-.12, .93, -.06], b: [.14, .98, -.08], r: [.05, .03], k: .06}]); R.a('head', T(.105, .03), y, [.015, .79, -.12], [PI / 2 - .12, 0, 0]);
