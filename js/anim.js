@@ -27,6 +27,13 @@ function pose(P, k, p, u) { // k : type, p : 0..1 ; modifie P (rotations)
 // le poignet s'oriente pour que la lame passe juste au-dessus de l'épaule, vers l'arrière et l'extérieur
 const Vv = () => new THREE.Vector3(), Qq = () => new THREE.Quaternion(), surEpaule = R => { const B = R.b, o = R.o, qB = Qq().copy(B.sR.quaternion).multiply(B.eR.quaternion), main = Vv().set(0, -o.fo - .08, 0).applyQuaternion(B.eR.quaternion).add(B.eR.position).applyQuaternion(B.sR.quaternion).add(B.sR.position);
   const d = Vv().set(-o.sx - .035, o.sy + .118, -.02).sub(main).normalize(), inv = qB.clone().invert(); d.applyQuaternion(inv); B.hR.quaternion.setFromUnitVectors(Vv().set(0, 0, 1), d); B.aR.rotation.set(-PI / 2, 0, 0); };
+// Tissus et cheveux souples : chaque pan est un pendule amorti accroché au corps, il traîne, dépasse et revient.
+// [os, longueur, raideur, frein, angle maxi, libre vers l'avant, jambe qui le pousse, prise au vent de la course]
+const Y0 = new THREE.Vector3(0, -1, 0);
+function souplesse(R, t, r) { const B = R.b, S = R.etat || (R.etat = R.souple.map(([n]) => ({q0: B[n].quaternion.clone(), p: Vv(), v: Vv(), neuf: 1}))), dt = max(0, min(.05, t - (R.tS ?? t))), saut = abs(t - (R.tS ?? t)) > .4; R.tS = t; const a = Vv(), c = Vv(), d = Vv(), e = Vv(), sc = Vv(), qp = Qq(), qx = Qq();
+  R.souple.forEach(([n, L, k, f, m, av, j, vent = .28], i) => { const o = B[n], s = S[i]; o.parent.updateWorldMatrix(true, false); o.parent.matrixWorld.decompose(a, qp, sc); a.copy(o.position).applyMatrix4(o.parent.matrixWorld); const l = L * sc.y; qp.multiply(s.q0); d.copy(Y0); const leve = r * vent * (1 + .3 * sin(t * 12 + i * 1.3)) + (j ? max(0, B[j].rotation.x) * .85 : 0) + .05 * sin(t * 1.9 + i); d.set(.035 * sin(t * 1.4 + i * 1.7), -1, -leve).normalize(); c.copy(d).applyQuaternion(qp).multiplyScalar(l).add(a);
+    if (s.neuf || saut || s.p.distanceTo(c) > l * 5) { s.p.copy(c); s.v.set(0, 0, 0); s.neuf = 0; } for (let u = 0; u < 2; u++) { const h = dt / 2; s.v.addScaledVector(e.copy(c).sub(s.p), k * h).multiplyScalar(Math.exp(-f * h)); s.p.addScaledVector(s.v, h); }
+    e.copy(s.p).sub(a).normalize(); qx.copy(qp).invert(); e.applyQuaternion(qx); if (!av) e.z = min(e.z, d.z * .5 + .04); e.normalize(); const an = e.angleTo(Y0); if (an > m) e.lerp(Y0, 1 - m / an).normalize(); o.quaternion.copy(s.q0).multiply(qx.setFromUnitVectors(Y0, e)); }); }
 // u : {rig, ch, run 0..1, t, act:{k,p}|null, joie, ko}
 function apply(R, u) {
   const t = u.t, r = u.run, f = t * 13, b = sin(t * 2.7), P = {x: 0, y: b * .008 * (1 - r), z: 0, roll: 0, flap: 0};
@@ -43,6 +50,7 @@ function apply(R, u) {
     if (epaule) surEpaule(R);  else { B.aR.rotation.set(-1.3 + .35 * k, 0, 0); B.hR.rotation.set(.3 + .6 * k, 0, 0); } }
   B.hips.position.set(P.x, R.o.hip + P.y + (u.fly ? .14 + sin(t * 3) * .05 : 0), P.z); B.hips.rotation.x += P.roll;
   if (B.wL) { const v = P.flap || u.fly ? sin(t * (P.flap ? 22 : 30)) * (P.flap ? .7 : .35) : sin(t * 2.2) * .1 + r * sin(t * 12) * .25; B.wL.rotation.set(0, -v - .15, 0); B.wR.rotation.set(0, v + .15, 0); }
+  if (R.souple) souplesse(R, t, r);
   if (B.pend) B.pend.rotation.z = sin(t * (r > .3 || u.act ? 9 : 4)) * .42;
 }
 return {apply, DUR, io, seg, bump, cl};
