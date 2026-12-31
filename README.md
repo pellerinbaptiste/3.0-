@@ -9,6 +9,8 @@ Jeu d’arène original en 3D vu de dessus, dans une fête foraine. Ouvrir `inde
 - `js/modeles.js` : modèles 3D sculptés en code (`build` pour la vitrine, `combat` pour la version légère)
 - `js/anim.js`, `js/effets.js` : animations et effets
 - `js/donnees.js` : persos, raretés
+- `js/skins.js` : les 40 skins (couleurs et accessoires), deux par perso
+- `js/coffres.js` : petite boîte, boîte, grosse boîte, mégaboîte, contenu et icônes de progression
 - `img/` : portraits, icônes et vignettes des cartes, rendus à partir des modèles
 - `js/three.min.js` : three.js r128 (licence MIT)
 

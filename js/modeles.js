@@ -1,3 +1,6 @@
+// Couleurs franches : saturation et contraste ajoutés à la sortie de toutes les matières 3D
+THREE.ShaderChunk.encodings_fragment += `
+{ vec3 q = clamp(gl_FragColor.rgb, 0., 1.); float l = dot(q, vec3(.3, .59, .11)); q = clamp(mix(vec3(l), q, 1.42), 0., 1.); gl_FragColor.rgb = mix(q, q * q * (3. - 2. * q), .3); }`;
 // Atelier 3D : formes, squelette et les 20 persos de Mégafoire. Tout est sculpté en code.
 // Un perso mesure ~2 unités, pieds en y=0, regard vers +z. Bras au repos vers -y.
 (() => {
@@ -82,8 +85,8 @@ function jeu(F, sk) {
 }
 const mats = () => M || (M = jeu(F0, false));
 // Version combat : maillage allégé, un seul objet animé par matière (peu d'appels de dessin)
-function combat(id) {
-  mats(); QL = .5; let R; try { R = window.ATELIER.build(id); } finally { QL = 1; }
+function combat(id, sk) {
+  mats(); QL = .5; let R; try { R = window.ATELIER.build(id, sk); } finally { QL = 1; }
   const F = {value: 0}, mt = jeu(F, true), os = Object.values(R.b), by = {};
   os.forEach((b, i) => { for (const c of b.children.slice()) if (c.isMesh) { const k = c.material === M.line ? 'line' : c.material === M.m ? 'm' : Object.keys(M).find(q => M[q] === c.material); (by[k] = by[k] || []).push([c.geometry, i]); b.remove(c); } });
   const sq = new THREE.Skeleton(os, os.map(() => new THREE.Matrix4()));
@@ -97,7 +100,9 @@ function combat(id) {
 }
 const col = h => new THREE.Color(h).convertSRGBToLinear();
 const NOLINE = {v: 1, d: 1, ds: 1};
+let SK = null; // tenue en cours de construction
 function fuse(parts, target, outline = true) {
+  if (SK) parts = parts.map(p => { if (p.fixe) return p; const c = (Array.isArray(p.c) ? p.c : [p.c]).map(c => SK.teinte(c, p.k)); return c.includes(null) ? null : {...p, c: Array.isArray(p.c) ? c : c[0]}; }).filter(Boolean);
   const by = {}; parts.forEach(p => (by[p.k] = by[p.k] || []).push(p));
   for (const k in by) {
     const P = [], N = [], K = [], X = [], I = []; let base = 0;
@@ -133,7 +138,7 @@ function rig(o = {}) {
   const b = {}, parts = {}, mk = (n, par, x, y, z) => { b[n] = new THREE.Group(); b[n].position.set(x, y, z); (par ? b[par] : b.root || b[n]) !== b[n] && b[par].add(b[n]); parts[n] = []; };
   mk('root', null, 0, 0, 0); mk('hips', 'root', 0, o.hip, 0); mk('chest', 'hips', 0, 0, 0); mk('head', 'chest', 0, o.neck, 0);
   for (const [n, s] of [['L', 1], ['R', -1]]) { mk('s' + n, 'chest', s * o.sx, o.sy, 0); mk('e' + n, 's' + n, 0, -o.up, 0); mk('h' + n, 'e' + n, 0, -o.fo, 0); mk('a' + n, 'h' + n, 0, -.03, 0); b['a' + n].scale.setScalar(1.22); mk('l' + n, 'hips', s * o.lx, 0, 0); mk('k' + n, 'l' + n, 0, -o.th, 0); }
-  const R = {b, o, mk, parts, a: (n, ...x) => (put(parts[n], ...x), R), both: f => { f('L', 1); f('R', -1); return R; }, done() { (PLUS[ID] || (() => {}))(this); (PLUS2[ID] || (() => {}))(this); const L = [], v = V(); b.root.updateMatrixWorld(true); for (const n in parts) for (const p of parts[n]) L.push({p, o: b[n].getWorldPosition(new THREE.Vector3())}); occlusion(L); for (const n in parts) if (parts[n].length) fuse(parts[n], b[n]); return R; }};
+  const R = {b, o, mk, parts, a: (n, ...x) => (put(parts[n], ...x), R), both: f => { f('L', 1); f('R', -1); return R; }, done() { (PLUS[ID] || (() => {}))(this); (PLUS2[ID] || (() => {}))(this); if (SK && SK.plus) { const n0 = {}; for (const n in parts) n0[n] = parts[n].length; SK.plus(this); for (const n in parts) parts[n].slice(n0[n]).forEach(p => p.fixe = 1); } const L = [], v = V(); b.root.updateMatrixWorld(true); for (const n in parts) for (const p of parts[n]) L.push({p, o: b[n].getWorldPosition(new THREE.Vector3())}); occlusion(L); for (const n in parts) if (parts[n].length) fuse(parts[n], b[n]); return R; }};
   return R;
 }
 
@@ -430,5 +435,5 @@ const PLUS2 = {
   givre(R) { semis(R, 'head', [[-.2, .28, .7], [.2, .28, .7], [-.21, .24, .5], [.21, .24, .5]], .014, .014, '#d8f6ff'); R.both(n => { for (let i = 0; i < 5; i++) { const a = i * PI / 4; R.a('e' + n, Tb([[cos(a) * .1, -.1, sin(a) * .1], [cos(a) * .15, -.2, sin(a) * .15]], .035, .004), ['#ffffff', '#b8dcf4']); } }); },
   racine(R) { for (const s of [-1, 1]) R.a('head', Tb([[s * .26, .5, .24], [s * .29, .3, .24], [s * .24, .08, .24]], .014, .006), '#6a3a1c'); R.a('chest', T(.05, .012), '#6a3a1c', [-.12, .32, .19], undefined, [1, 1.4, 1]); R.a('chest', T(.024, .01), '#6a3a1c', [-.12, .32, .2], undefined, [1, 1.4, 1]); R.both((n, s) => { R.a('s' + n, S(.035, .06, .012), ['#8ae04a', '#3f9a3a'], [s * .06, -.06, .08], [0, 0, s * .8]); }); },
 };
-window.ATELIER = {D, S, L, C, T, X, Tb, starPts, put, fuse, mats, col, combat, finesse: q => { QL = q; }, build: id => { ID = id; CUR = MAT[id] || {}; const R = D[id](), k = {mamie: 1.08, pixelle: 1.12, aiguille: 1.16, ombrine: 1.14, luciole: 1.14, bobine: 1.08, zeste: 1.1, fiole: 1.05}[id]; if (k) R.b.head.scale.setScalar(k); return R; }};
+window.ATELIER = {D, S, L, C, T, X, Tb, starPts, put, fuse, mats, col, combat, finesse: q => { QL = q; }, build: (id, sk) => { ID = id; CUR = MAT[id] || {}; SK = sk && window.SKINS_T && SKINS_T[id + '-' + sk] || null; let R; try { R = D[id](); } finally { SK = null; } const k = {mamie: 1.08, pixelle: 1.12, aiguille: 1.16, ombrine: 1.14, luciole: 1.14, bobine: 1.08, zeste: 1.1, fiole: 1.05}[id]; if (k) R.b.head.scale.setScalar(k); return R; }};
 })();
