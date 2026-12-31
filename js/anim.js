@@ -26,7 +26,7 @@ function pose(P, k, p, u) { // k : type, p : 0..1 ; modifie P (rotations)
 }
 // u : {rig, ch, run 0..1, t, act:{k,p}|null, joie, ko}
 function apply(R, u) {
-  const t = u.t, r = u.run, f = t * 11, b = sin(t * 2.7), P = {x: 0, y: b * .008 * (1 - r), z: 0, roll: 0, flap: 0};
+  const t = u.t, r = u.run, f = t * 13, b = sin(t * 2.7), P = {x: 0, y: b * .008 * (1 - r), z: 0, roll: 0, flap: 0};
   P.sL = [-.12 + b * .04, 0, .3]; P.sR = [-.38 + b * .04, 0, -.26]; P.eL = [-.55, 0, 0]; P.eR = [-1, 0, 0]; P.chest = [0, .08 + b * .02, 0]; P.head = [b * .02, sin(t * .9) * .1 * (1 - r), sin(t * 1.3) * .025]; P.lL = [-.06, 0, .07]; P.lR = [.04, 0, -.07]; P.kL = [.04, 0, 0]; P.kR = [.04, 0, 0]; P.hips = [0, 0, 0];
   if (r > .01) { const s = sin(f); P.lL[0] += s * .95 * r; P.lR[0] -= s * .95 * r; P.kL[0] += max(0, -cos(f)) * 1.1 * r; P.kR[0] += max(0, cos(f)) * 1.1 * r; P.sL[0] -= s * .7 * r; P.sR[0] += s * .35 * r; P.eL[0] -= .4 * r; P.hips[0] += .16 * r; P.hips[2] += s * .05 * r; P.chest[1] += s * .16 * r; P.y += abs(cos(f)) * .07 * r; }
   if (u.joie) { const j = abs(sin(t * 5)); P.sL[0] = -2.8; P.sR[0] = -2.6; P.eL[0] = P.eR[0] = -.3 - j * .4; P.y += j * .22; P.kL[0] += .4 * (1 - j); P.kR[0] += .4 * (1 - j); P.lL[0] -= .25 * (1 - j); P.lR[0] -= .25 * (1 - j); }
