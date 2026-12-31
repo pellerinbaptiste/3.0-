@@ -26,7 +26,7 @@ function pose(P, k, p, u) { // k : type, p : 0..1 ; modifie P (rotations)
 }
 // le poignet s'oriente pour que la lame passe juste au-dessus de l'épaule, vers l'arrière et l'extérieur
 const Vv = () => new THREE.Vector3(), Qq = () => new THREE.Quaternion(), surEpaule = R => { const B = R.b, o = R.o, qB = Qq().copy(B.sR.quaternion).multiply(B.eR.quaternion), main = Vv().set(0, -o.fo - .08, 0).applyQuaternion(B.eR.quaternion).add(B.eR.position).applyQuaternion(B.sR.quaternion).add(B.sR.position);
-  const d = Vv().set(-o.sx - .035, o.sy + .118, -.02).sub(main).normalize(), inv = qB.clone().invert(); d.applyQuaternion(inv); B.hR.quaternion.setFromUnitVectors(Vv().set(0, 0, 1), d); B.aR.rotation.set(-PI / 2, 0, 0); };
+  const d = R.tenue === 2 ? Vv().set(-.1, 1, .06).normalize() : Vv().set(-o.sx - .035, o.sy + .118, -.02).sub(main).normalize(), inv = qB.clone().invert(); d.applyQuaternion(inv); B.hR.quaternion.setFromUnitVectors(Vv().set(0, 0, 1), d); B.aR.rotation.set(-PI / 2, 0, 0); };
 // ---------- foulée ----------
 // Une jambe sur un cycle : 0 = le pied se pose devant, T0 = il quitte le sol derrière, puis il revient par l'avant genou plié.
 // [phase, cuisse, genou, cheville]
@@ -60,13 +60,14 @@ function apply(R, u) {
   if (R.foulee) { P.fL = P.fR = null; if (r > .01) foulee(R, u, P, t, r); else { R.fou = null; R.stable = 0; } } else if (r > .01) { const s = sin(f); P.lL[0] += s * .95 * r; P.lR[0] -= s * .95 * r; P.kL[0] += max(0, -cos(f)) * 1.1 * r; P.kR[0] += max(0, cos(f)) * 1.1 * r; P.sL[0] -= s * .7 * r; P.sR[0] += s * .35 * r; P.eL[0] -= .4 * r; P.hips[0] += .16 * r; P.hips[2] += s * .05 * r; P.chest[1] += s * .16 * r; P.y += abs(cos(f)) * .07 * r; }
   if (u.joie) { const j = abs(sin(t * 5)); P.sL[0] = -2.8; P.sR[0] = -2.6; P.eL[0] = P.eR[0] = -.3 - j * .4; P.y += j * .22; P.kL[0] += .4 * (1 - j); P.kR[0] += .4 * (1 - j); P.lL[0] -= .25 * (1 - j); P.lR[0] -= .25 * (1 - j); }
   if (u.fier) { P.sR = [-.3, -1.05, -.45]; P.eR = [-1.7, 0, 0]; /*TENUE*/ P.sL = R.moule ? [.32, 0, .82] : [-.15, 0, .62]; P.eL = R.moule ? [-.75, 0, -1.55] : [-1.35, 0, -1.1]; P.chest[1] -= .14; P.head[1] += .08; P.lL[2] = .2; P.lR[2] = -.12; P.lL[1] = .3; P.lR[1] = -.2; P.hips[2] = .045; P.chest[2] = -.09; P.head[2] += .06; }
-  const epaule = u.fier && R.tenue && !u.act; if (epaule) { P.sR = [-.35, .62, -.5]; P.eR = [-2.05, 0, 0]; } // arme posée sur l'épaule, lame dans le dos
+  const epaule = u.fier && R.tenue && !u.act; if (epaule) { if (R.tenue === 2) { P.sR = [-.55, 0, -.5]; P.eR = [-1.25, 0, 0]; } else { P.sR = [-.35, .62, -.5]; P.eR = [-2.05, 0, 0]; } } if (u.fier && R.pistolet && !u.act) { P.sR = [-.15, -1.1, -.42]; P.eR = [-2.1, 0, 0]; } if (u.fier && R.bouclier) { P.sL = [-.1, -.75, .5]; P.eL = [-.75, 0, 0]; } // arme posée sur l'épaule, lame dans le dos
+  if (R.pistolet && !u.fier && !u.joie) { P.sR[0] = P.sR[0] * .6 + .1; P.eR[0] = P.eR[0] * .5 - 1.35; } // canon relevé, prêt à tirer
   if (u.act) pose(P, u.act.k, u.act.p, u);
   if (u.ko) { P.hips[0] = .3; P.head[0] = .4 + sin(t * 9) * .1; P.sL[0] = P.sR[0] = .1; P.head[2] = sin(t * 7) * .2; }
   const B = R.b; for (const n of J) B[n].rotation.set(P[n][0], P[n][1], P[n][2]); if (B.fL) for (const n of ['fL', 'fR']) B[n].rotation.x = P[n] ? P[n][0] : -(P['l' + n[1]][0] + P['k' + n[1]][0]);
   if (R.tenue) { // arme serrée dans le poing : la lame part côté pouce, le poignet la ramène vers l'avant pour piquer
     let k = 0; if (u.act) { const p = u.act.p, w = io(seg(p, 0, .16)) * (1 - io(seg(p, .78, 1))); k = w * ({stab: 1, dash: 1, shoot: 1, beam: 1, swing: .75, cast: .5}[u.act.k] || .1); }
-    if (epaule) surEpaule(R);  else { B.aR.rotation.set(-1.3 + .35 * k, 0, 0); B.hR.rotation.set(.3 + .6 * k + (u.act ? 0 : R.stable || 0), 0, 0); } }
+    if (epaule) surEpaule(R);  else { B.aR.rotation.set((R.tenue === 2 && !k ? -1.75 : -1.3) + .35 * k, 0, 0); B.hR.rotation.set(.3 + .6 * k + (u.act ? 0 : R.stable || 0), 0, 0); } }
   B.hips.position.set(P.x, R.o.hip + P.y + (u.fly ? .14 + sin(t * 3) * .05 : 0), P.z); B.hips.rotation.x += P.roll;
   if (B.wL) { const v = P.flap || u.fly ? sin(t * (P.flap ? 22 : 30)) * (P.flap ? .7 : .35) : sin(t * 2.2) * .1 + r * sin(t * 12) * .25; B.wL.rotation.set(0, -v - .15, 0); B.wR.rotation.set(0, v + .15, 0); }
   if (R.souple) souplesse(R, t, r);
