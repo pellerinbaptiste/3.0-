@@ -46,7 +46,7 @@ float fb(vec3 p){ return vn(p) * .55 + vn(p * 2.1 + 7.) * .3 + vn(p * 4.3 + 3.) 
 vec2 mat(vec3 p, float t, float px){ // x : relief 0..1, y : teinte ~1
   float a = atan(p.x, p.z);
   if (t < .5) return vec2(.5, .97 + .05 * fb(p * 5.));
-  if (t < 1.5) { float k = 1. - smoothstep(.004, .014, px); float w = sin((p.x + p.y) * 190.) * sin((p.y - p.x + p.z) * 190.); float pli = fb(p * vec3(5., 9., 5.)); return vec2(.5 + w * .12 * k + (pli - .5) * 1.6, .9 + .18 * pli + w * .05 * k); }
+  if (t < 1.5) { float pli = fb(p * vec3(5., 9., 5.)); return vec2(.5 + (pli - .5) * .5, .94 + .1 * pli); }
   if (t < 2.5) { float n = fb(p * 9.), c = 1. - smoothstep(.0, .035, abs(vn(p * 5.5 + n) - .5)); return vec2(n * 1.5 - c * 1.1, (.8 + .36 * n) * (1. - .42 * c)); }
   if (t < 3.5) { float n = vn(p * vec3(26., 3.5, 26.)), l = sin(p.x * 55. + p.z * 55. + fb(p * 6.) * 14.); return vec2(n * 1.1 + l * .16, .74 + .34 * n + l * .07); }
   if (t < 4.5) { float n = vn(p * vec3(42., 9., 42.)) * .6 + vn(p * vec3(80., 20., 80.)) * .4; return vec2(n * 1.7, .84 + .27 * n); }
@@ -70,7 +70,7 @@ function dress(m, rim = 1, F = F0) {
         gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
   }; return m;
 }
-function jeu(F, sk) {
+function jeu(F, sk, fin) {
   const std = (r, m, e) => dress(new THREE.MeshStandardMaterial({vertexColors: true, roughness: r, metalness: m, envMapIntensity: e, skinning: sk}), 1, F);
   // contour repoussé derrière le perso : seule la silhouette est cernée
   const line = new THREE.MeshBasicMaterial({color: 0x0d0716, side: THREE.BackSide, skinning: sk});
@@ -78,21 +78,22 @@ function jeu(F, sk) {
     #ifdef USE_SKINNING
       nl = mat3(bindMatrixInverse) * mat3(boneMatX) * nl;
     #endif
-    vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.); vec3 nn = normalize(normalMatrix * nl); mvPosition.xyz += nn * (${sk ? '.0048' : '.0011'} * -mvPosition.z * ${sk ? '.11' : '1.'} + .012);
+    vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.); vec3 nn = normalize(normalMatrix * nl); mvPosition.xyz += nn * (${sk && !fin ? '.0048' : '.0011'} * -mvPosition.z * ${sk && !fin ? '.11' : '1.'} + .012);
     gl_Position = projectionMatrix * mvPosition; vec4 far = projectionMatrix * vec4(mvPosition.xyz * (1. + .75 / -mvPosition.z), 1.); gl_Position.z = far.z / far.w * gl_Position.w;`); };
   const m = std(.66, 0, .5);
   return {m, n: m, d: m, s: std(.2, .05, 1), ds: std(.12, 0, 1.1), k: std(.3, .85, 1.35), g: new THREE.MeshBasicMaterial({vertexColors: true, skinning: sk}), v: new THREE.MeshPhysicalMaterial({vertexColors: true, roughness: .06, metalness: 0, transparent: true, opacity: .3, envMapIntensity: 1.8, depthWrite: false, skinning: sk}), line};
 }
-const mats = () => M || (M = jeu(F0, false));
+let MS; const mats = () => M || (M = jeu(F0, false)), souples = () => MS || (MS = jeu(F0, true, true));
 // Version combat : maillage allégé, un seul objet animé par matière (peu d'appels de dessin)
 function combat(id, sk) {
   mats(); QL = .72; let R; try { R = window.ATELIER.build(id, sk); } finally { QL = 1; }
   const F = {value: 0}, mt = jeu(F, true), os = Object.values(R.b), by = {};
-  os.forEach((b, i) => { for (const c of b.children.slice()) if (c.isMesh) { const k = c.material === M.line ? 'line' : c.material === M.m ? 'm' : Object.keys(M).find(q => M[q] === c.material); (by[k] = by[k] || []).push([c.geometry, i]); b.remove(c); } });
-  const sq = new THREE.Skeleton(os, os.map(() => new THREE.Matrix4()));
+  R.b.root.updateMatrixWorld(true); R.lie(1); const inv = os.map(b => b.matrixWorld.clone().invert());
+  os.forEach((b, i) => { for (const c of b.children.slice()) if (c.isMesh) { const Z = c.isSkinnedMesh ? MS : M, k = c.material === Z.line ? 'line' : c.material === Z.m ? 'm' : Object.keys(Z).find(q => Z[q] === c.material); (by[k] = by[k] || []).push([c.geometry, i]); b.remove(c); } });
+  R.lie(0); const sq = new THREE.Skeleton(os, inv);
   for (const k in by) { let nv = 0, ni = 0; for (const [g] of by[k]) { nv += g.attributes.position.count; ni += g.index.count; }
     const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), K = new Float32Array(nv * 3), X = new Float32Array(nv), J = new Uint8Array(nv * 4), W = new Float32Array(nv * 4), I = new Uint32Array(ni); let a = 0, b = 0;
-    for (const [g, i] of by[k]) { const q = g.attributes, n = q.position.count; P.set(q.position.array, a * 3); N.set(q.normal.array, a * 3); K.set(q.color.array, a * 3); X.set(q.tex.array, a); for (let v = a; v < a + n; v++) { J[v * 4] = i; W[v * 4] = 1; } const x = g.index.array; for (let v = 0; v < x.length; v++) I[b + v] = x[v] + a; a += n; b += x.length; }
+    for (let [g, i] of by[k]) { const mou = g.attributes.skinIndex; if (!mou) { g = g.clone(); g.applyMatrix4(inv[i].clone().invert()); } const q = g.attributes, n = q.position.count; P.set(q.position.array, a * 3); N.set(q.normal.array, a * 3); K.set(q.color.array, a * 3); X.set(q.tex.array, a); if (mou) { J.set(mou.array, a * 4); W.set(q.skinWeight.array, a * 4); } else for (let v = a; v < a + n; v++) { J[v * 4] = i; W[v * 4] = 1; } const x = g.index.array; for (let v = 0; v < x.length; v++) I[b + v] = x[v] + a; a += n; b += x.length; }
     const G = new THREE.BufferGeometry(), at = (n, ar, s) => G.setAttribute(n, new THREE.BufferAttribute(ar, s)); at('position', P, 3); at('normal', N, 3); at('color', K, 3); at('tex', X, 1); at('skinIndex', J, 4); at('skinWeight', W, 4); G.setIndex(new THREE.BufferAttribute(I, 1));
     const m = new THREE.SkinnedMesh(G, mt[k]); m.frustumCulled = false; m.castShadow = k !== 'line' && k !== 'v' && k !== 'g'; R.b.root.add(m); m.bind(sq, new THREE.Matrix4()); }
   R.flash = F; R.mt = mt; R.libere = () => { R.b.root.traverse(o => o.isMesh && o.geometry.dispose()); sq.dispose(); new Set(Object.values(mt)).forEach(m => m.dispose()); };
@@ -101,31 +102,31 @@ function combat(id, sk) {
 const col = h => new THREE.Color(h).convertSRGBToLinear();
 const NOLINE = {v: 1, d: 1, ds: 1};
 let SK = null; // tenue en cours de construction
-function fuse(parts, target, outline = true) {
+function fuse(parts, target, outline = true, sq = null) {
   if (SK) parts = parts.map(p => { if (p.fixe) return p; const c = (Array.isArray(p.c) ? p.c : [p.c]).map(c => SK.teinte(c, p.k)); return c.includes(null) ? null : {...p, c: Array.isArray(p.c) ? c : c[0]}; }).filter(Boolean);
   const by = {}; parts.forEach(p => (by[p.k] = by[p.k] || []).push(p));
   for (const k in by) {
-    const P = [], N = [], K = [], X = [], I = []; let base = 0;
-    for (const {g, c, t: tx, ao} of by[k]) {
+    const P = [], N = [], K = [], X = [], I = [], SI = [], SW = []; let base = 0;
+    for (const {g, c, t: tx, ao, si, sw} of by[k]) { if (sq) { SI.push(...si); SW.push(...sw); }
       const p = g.attributes.position, n = g.attributes.normal, [hi, lo] = Array.isArray(c) ? c.map(col) : [col(c), null]; g.computeBoundingBox(); const y0 = g.boundingBox.min.y, h = max(.001, g.boundingBox.max.y - y0), flat = k === 'g' || k === 'd' || k === 'ds';
       for (let i = 0; i < p.count; i++) { const t = (p.getY(i) - y0) / h, w = k === 'n' ? min(1, p.getY(i) / .74) : t, q = (flat ? 1 : .84 + .17 * w + .08 * n.getY(i)), o = ao ? ao[i] : 1; P.push(p.getX(i), p.getY(i), p.getZ(i)); N.push(n.getX(i), n.getY(i), n.getZ(i)); X.push(tx || 0);
         // les creux tirent vers une ombre chaude, pas vers le gris
         for (const x of ['r', 'g', 'b']) K.push(q * (lo ? lo[x] + (hi[x] - lo[x]) * t : hi[x]) * pow(o, x === 'r' ? 1 : x === 'g' ? 1.35 : 1.15)); }
       if (g.index) for (const i of g.index.array) I.push(base + i); else for (let i = 0; i < p.count; i++) I.push(base + i); base += p.count;
     }
-    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); G.setAttribute('tex', new THREE.Float32BufferAttribute(X, 1)); G.setIndex(I);
-    const mesh = new THREE.Mesh(G, mats()[k]), sol = k !== 'v' && k !== 'g'; mesh.castShadow = sol && !NOLINE[k]; mesh.receiveShadow = sol; target.add(mesh);
-    if (outline && !NOLINE[k]) target.add(new THREE.Mesh(G, M.line));
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); G.setAttribute('tex', new THREE.Float32BufferAttribute(X, 1)); G.setIndex(I); mats(); const Z = sq ? souples() : M; if (sq) { G.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(SI, 4)); G.setAttribute('skinWeight', new THREE.Float32BufferAttribute(SW, 4)); } const pose = m => { if (sq) { m.bind(sq, new THREE.Matrix4()); m.frustumCulled = false; } return m; }, Me = sq ? THREE.SkinnedMesh : THREE.Mesh;
+    const mesh = pose(new Me(G, Z[k])), sol = k !== 'v' && k !== 'g'; mesh.castShadow = sol && !NOLINE[k]; mesh.receiveShadow = sol; target.add(mesh);
+    if (outline && !NOLINE[k]) target.add(pose(new Me(G, Z.line)));
   }
 }
 // Occlusion : chaque sommet s'assombrit s'il est coincé contre une autre pièce
 function occlusion(list) { // [{g, off, k}]
   const R = .15, H = new Map(), key = (x, y, z) => (x + 64) * 16384 + (y + 64) * 128 + z + 64, F = v => Math.floor(v / R);
   list.forEach((e, id) => { if (e.p.k === 'd' || e.p.k === 'ds' || e.p.k === 'v' || e.p.k === 'g') return; const a = e.p.g.attributes.position, st = max(1, floor(a.count / 260)); for (let i = 0; i < a.count; i += st) { const x = a.getX(i) + e.o.x, y = a.getY(i) + e.o.y, z = a.getZ(i) + e.o.z, q = key(F(x), F(y), F(z)); let c = H.get(q); if (!c) H.set(q, c = []); if (c.length < 260) c.push(x, y, z, id); } });
-  list.forEach((e, id) => { if (e.p.k === 'd' || e.p.k === 'ds' || e.p.k === 'g' || e.p.k === 'v') return; const a = e.p.g.attributes.position, n = e.p.g.attributes.normal, ao = e.p.ao = new Float32Array(a.count);
+  list.forEach((e, id) => { if (e.p.k === 'd' || e.p.k === 'ds' || e.p.k === 'g' || e.p.k === 'v') return; const a = e.p.g.attributes.position, n = e.p.g.attributes.normal, ao0 = e.p.ao, ao = e.p.ao = new Float32Array(a.count);
     for (let i = 0; i < a.count; i++) { const x = a.getX(i) + e.o.x, y = a.getY(i) + e.o.y, z = a.getZ(i) + e.o.z, nx = n.getX(i), ny = n.getY(i), nz = n.getZ(i), X = F(x), Y = F(y), Z = F(z); let s = 0;
       for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) for (let w = -1; w < 2; w++) { const c = H.get(key(X + u, Y + v, Z + w)); if (c) for (let j = 0; j < c.length; j += 4) { if (c[j + 3] === id) continue; const dx = c[j] - x, dy = c[j + 1] - y, dz = c[j + 2] - z, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > R || d < 1e-4) continue; const q = (dx * nx + dy * ny + dz * nz) / d; if (q > .12) s += q * (1 - d / R); } }
-      ao[i] = max(.4, 1 / (1 + s * .16)); } });
+      ao[i] = max(.4, 1 / (1 + s * .16)) * (ao0 ? ao0[i] : 1); } });
 }
 const E = new THREE.Euler(), Q = new THREE.Quaternion(), MX = new THREE.Matrix4();
 function put(list, g, c, p = [0, 0, 0], r = [0, 0, 0], s = 1, k = 'm') { const z = Array.isArray(s) ? s : [s, s, s]; MX.compose(V(...p), Q.setFromEuler(E.set(...r)), V(...z)); g = g.clone(); g.applyMatrix4(MX); list.push({g, c, k, t: texOf(c, k)}); }
@@ -149,10 +150,54 @@ function rig(o = {}) {
   const b = {}, parts = {}, mk = (n, par, x, y, z) => { b[n] = new THREE.Group(); b[n].position.set(x, y, z); (par ? b[par] : b.root || b[n]) !== b[n] && b[par].add(b[n]); parts[n] = []; };
   mk('root', null, 0, 0, 0); mk('hips', 'root', 0, o.hip, 0); mk('chest', 'hips', 0, 0, 0); mk('head', 'chest', 0, o.neck, 0);
   for (const [n, s] of [['L', 1], ['R', -1]]) { mk('s' + n, 'chest', s * o.sx, o.sy, 0); mk('e' + n, 's' + n, 0, -o.up, 0); mk('h' + n, 'e' + n, 0, -o.fo, 0); mk('a' + n, 'h' + n, 0, -.03, 0); b['a' + n].scale.setScalar(1.22); mk('l' + n, 'hips', s * o.lx, 0, 0); mk('k' + n, 'l' + n, 0, -o.th, 0); }
-  const R = {b, o, mk, parts, a: (n, ...x) => (put(parts[n], ...x), R), both: f => { f('L', 1); f('R', -1); return R; }, done() { (PLUS[ID] || (() => {}))(this); (PLUS2[ID] || (() => {}))(this); if (SK && SK.plus) { const n0 = {}; for (const n in parts) n0[n] = parts[n].length; SK.plus(this); for (const n in parts) parts[n].slice(n0[n]).forEach(p => p.fixe = 1); } silhouette(this); const L = [], v = V(); b.root.updateMatrixWorld(true); for (const n in parts) for (const p of parts[n]) L.push({p, o: b[n].getWorldPosition(new THREE.Vector3())}); occlusion(L); for (const n in parts) if (parts[n].length) fuse(parts[n], b[n]); return R; }};
+  const R = {b, o, mk, parts, mou: [], lie: v => { if (!R.moule) return; for (const [n, q] of [['L', 1], ['R', -1]]) { b['s' + n].rotation.z = v * q * .95; b['l' + n].rotation.z = v * q * .16; } b.root.updateMatrixWorld(true); }, a: (n, ...x) => (put(parts[n], ...x), R), both: f => { f('L', 1); f('R', -1); return R; }, done() { if (!R.moule) { (PLUS[ID] || (() => {}))(this); (PLUS2[ID] || (() => {}))(this); } if (SK && SK.plus) { const n0 = {}; for (const n in parts) n0[n] = parts[n].length; SK.plus(this); for (const n in parts) parts[n].slice(n0[n]).forEach(p => p.fixe = 1); } if (!R.mou.length) silhouette(this); const L = [], v = V(); b.root.updateMatrixWorld(true); for (const n in parts) for (const p of parts[n]) L.push({p, o: b[n].getWorldPosition(new THREE.Vector3())}); occlusion(L); for (const n in parts) if (parts[n].length) fuse(parts[n], b[n]); if (R.mou.length) { R.lie(1); const os = Object.values(b), sq = new THREE.Skeleton(os, os.map(q => q.matrixWorld.clone().invert())); fuse(R.mou, b.root, true, sq); R.lie(0); } return R; }};
   return R;
 }
 
+// ---------- moulage ----------
+// Une pièce moulée est une seule surface continue : des volumes fondus entre eux, comme de la pâte à modeler.
+// volume : {o: os, a: point, b: point, r: [rayon a, rayon b]} (membre) ou {o, c: centre, e: [x, y, z], t: rotation} (masse) ; k = fondu, moins = creuse, bas/haut = coupe nette
+const champ = vs => { const n = vs.length, D = new Float64Array(n), f = (X, Y, Z, W) => { let d = 9; for (let i = 0; i < n; i++) { const v = vs[i], m = v.m, x = m[0] * X + m[4] * Y + m[8] * Z + m[12], y = m[1] * X + m[5] * Y + m[9] * Z + m[13], z = (m[2] * X + m[6] * Y + m[10] * Z + m[14]) / (v.p || 1); let q; if (v.coupe) { d = max(d, y * v.coupe); if (W) W[i] = 9; continue; }
+    if (v.e) { const [a, b, c] = v.e, u = Math.hypot(x / a, y / b, z / c), w = Math.hypot(x / a / a, y / b / b, z / c / c); q = w < 1e-6 ? -min(a, b, c) : u * (u - 1) / w; }
+    else { const [ax, ay, az] = v.a, bx = v.b[0] - ax, by = v.b[1] - ay, bz = v.b[2] - az, h = cl01(((x - ax) * bx + (y - ay) * by + (z - az) * bz) / (bx * bx + by * by + bz * bz || 1)); q = Math.hypot(x - ax - bx * h, y - ay - by * h, z - az - bz * h) - (v.r[0] + (v.r[1] - v.r[0]) * h + (v.g || 0) * sin(h * PI)); }
+    if (W) W[i] = v.moins || v.coupe ? 9 : q; const k = v.k ?? .05; if (v.moins) { const h = max(0, k - abs(d + q)) / k; d = max(d, -q) + h * h * k * .25; continue; } const h = max(0, k - abs(d - q)) / k; d = min(d, q) - h * h * k * .25; } return d; }; return f; };
+function mouler(R, vs, c, o = {}) { const cell = (o.pas || .02) / (QL < 1 ? .56 : 1), mat = n => n ? R.b[n].matrixWorld : new THREE.Matrix4(), un = o.os === undefined; R.moule = 1; if (un) R.lie(1); // o.os : pièce rigide, repère local de cet os
+  for (const v of vs) { const M0 = (un ? mat(v.o) : new THREE.Matrix4()).clone(); if (v.e || v.coupe) M0.multiply(new THREE.Matrix4().compose(V(...(v.c || [0, 0, 0])), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(v.t || [0, 0, 0]))), V(1, 1, 1))); v.M = M0; v.m = M0.clone().invert().elements; }
+  const f = champ(vs), lo = [9, 9, 9], hi = [-9, -9, -9]; for (const v of vs) { if (v.moins || v.coupe) continue; for (const q of v.e ? [[0, 0, 0]] : [v.a, v.b]) { const p = V(...q).applyMatrix4(v.M).toArray(), r = v.e ? max(...v.e) : max(...v.r) + (v.g || 0); for (let i = 0; i < 3; i++) { lo[i] = min(lo[i], p[i] - r - cell * 2); hi[i] = max(hi[i], p[i] + r + cell * 2); } } }
+  const nx = Math.ceil((hi[0] - lo[0]) / cell) + 1, ny = Math.ceil((hi[1] - lo[1]) / cell) + 1, nz = Math.ceil((hi[2] - lo[2]) / cell) + 1, F = new Float32Array(nx * ny * nz), at = (i, j, k) => i + nx * (j + ny * k), id = new Int32Array(nx * ny * nz).fill(-1), P = [], I = [];
+  const B = 5; for (let c = 0; c < nz; c += B) for (let b = 0; b < ny; b += B) for (let a = 0; a < nx; a += B) { const h = (B - 1) / 2, m = f(lo[0] + (a + h) * cell, lo[1] + (b + h) * cell, lo[2] + (c + h) * cell), vide = abs(m) > cell * B * 1.5; // bloc loin de la surface : inutile de le détailler
+    for (let k = c; k < min(nz, c + B); k++) for (let j = b; j < min(ny, b + B); j++) for (let i = a; i < min(nx, a + B); i++) F[at(i, j, k)] = vide ? m : f(lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell); }
+  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { let x = 0, y = 0, z = 0, n = 0; const ar = (a, b, c, d, e, g) => { const u = F[at(i + a, j + b, k + c)], v = F[at(i + d, j + e, k + g)]; if (u < 0 === v < 0) return; const t = u / (u - v); x += a + (d - a) * t; y += b + (e - b) * t; z += c + (g - c) * t; n++; };
+    for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) { ar(0, a, b, 1, a, b); ar(a, 0, b, a, 1, b); ar(a, b, 0, a, b, 1); } if (!n) continue; id[at(i, j, k)] = P.length / 3; P.push(lo[0] + (i + x / n) * cell, lo[1] + (j + y / n) * cell, lo[2] + (k + z / n) * cell); }
+  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const u = F[at(i, j, k)] < 0, face = (v, a, b, c, d) => { if (u === v) return; if (u) I.push(a, b, c, a, c, d); else I.push(a, c, b, a, d, c); };
+    face(F[at(i + 1, j, k)] < 0, id[at(i, j - 1, k - 1)], id[at(i, j, k - 1)], id[at(i, j, k)], id[at(i, j - 1, k)]); face(F[at(i, j + 1, k)] < 0, id[at(i - 1, j, k - 1)], id[at(i - 1, j, k)], id[at(i, j, k)], id[at(i, j, k - 1)]); face(F[at(i, j, k + 1)] < 0, id[at(i - 1, j - 1, k)], id[at(i, j - 1, k)], id[at(i, j, k)], id[at(i - 1, j, k)]); }
+  const N = [], ao = [], si = [], sw = [], os = Object.keys(R.b), W = new Float64Array(vs.length), e = cell * .35, gr = (x, y, z) => { const a = f(x + e, y, z) - f(x - e, y, z), b = f(x, y + e, z) - f(x, y - e, z), c = f(x, y, z + e) - f(x, y, z - e), l = Math.hypot(a, b, c) || 1; return [a / l, b / l, c / l]; };
+  for (let i = 0; i < P.length; i += 3) { let [x, y, z] = [P[i], P[i + 1], P[i + 2]], n = gr(x, y, z); const d = max(-cell * .5, min(cell * .5, f(x, y, z))); x -= n[0] * d; y -= n[1] * d; z -= n[2] * d; P[i] = x; P[i + 1] = y; P[i + 2] = z; n = gr(x, y, z); N.push(...n); let s = 0; for (const h of [.03, .07, .12]) s += cl01(f(x + n[0] * h, y + n[1] * h, z + n[2] * h) / h); ao.push(.5 + .5 * s / 3);
+    if (un) { f(x, y, z, W); const w = {}; vs.forEach((v, j) => { if (v.moins || v.coupe) return; const q = os.indexOf(v.o); w[q] = max(w[q] || 0, Math.exp(-max(-.03, W[j]) / .022)); }); const l = Object.entries(w).sort((a, b) => b[1] - a[1]).slice(0, 4), t = l.reduce((a, b) => a + b[1], 0) || 1; for (let j = 0; j < 4; j++) { si.push(l[j] ? +l[j][0] : 0); sw.push(l[j] ? l[j][1] / t : 0); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); const p = {g, c, k: o.k || 'm', t: texOf(c, o.k || 'm'), ao, si, sw}; if (un) { R.mou.push(p); R.lie(0); } else R.parts[o.os].push({...p, moule: 1}); return R; }
+// chaîne lisse de volumes le long d'une courbe [x, y, z, rayon] : mèches, queues, cornes
+const lisse = (p, k = .02, o, n = 7) => { const cv = new THREE.CatmullRomCurve3(p.map(q => V(q[0], q[1], q[2]))), N = (p.length - 1) * n, pt = i => { const t = i / N, u = t * (p.length - 1), j = min(p.length - 2, floor(u)), e = u - j; return [cv.getPoint(t).toArray(), p[j][3] + (p[j + 1][3] - p[j][3]) * e]; }; return Array.from({length: N}, (_, i) => { const [a, ra] = pt(i), [b, rb] = pt(i + 1); return {o, a, b, r: [ra, rb], k: i ? .02 : k}; }); };
+// poing fermé : paume, quatre doigts repliés, pouce par-dessus
+const poing = (n, s, r = 1) => [{o: n, c: [0, -.045 * r, 0], e: [.062 * r, .075 * r, .078 * r], k: .02}, ...[0, 1, 2, 3].map(i => ({o: n, a: [-s * .012 * r, -.105 * r + i * .004, (.055 - i * .038) * r], b: [-s * .06 * r, -.075 * r, (.055 - i * .038) * r], r: [.027 * r, .024 * r], k: .012})), {o: n, a: [-s * .035 * r, -.02 * r, .07 * r], b: [-s * .075 * r, -.075 * r, .05 * r], r: [.028 * r, .022 * r], k: .014}];
+// Visage sculpté : front, pommettes, joues creusées, mâchoire et menton d'une seule surface ; regard et sourcils en volume.
+// o : larg (largeur), mach (largeur de mâchoire), ment (longueur du menton), oeil [écart, hauteur, demi-largeur, demi-hauteur], dur (inclinaison des sourcils), ep (épaisseur), nez, bouche
+function visage(R, peau, o = {}) { const {larg = 1, mach = 1, ment = 0, oeil = [.118, .345, .07, .092], dur = .3, ep = 1, nez = 1, cils = 1, sourcil = '#3a2018', levre = '#7a1830', bouche = 'coin'} = o, [ex, ey, ew, eh] = oeil, X = larg, MA = mach, sk = Array.isArray(peau) ? peau[0] : peau;
+  mouler(R, [{c: [0, .46, -.04], e: [.31 * X, .29, .31]}, {c: [0, .36, .1], e: [.275 * X, .2, .2], k: .1}, ...[1, -1].map(q => ({c: [q * .15 * X, .245, .165], e: [.105 * X, .085, .095], k: .1})), ...[1, -1].map(q => ({a: [q * .235 * X, .27, .0], b: [q * .1 * MA, .105 - ment * .5, .175], r: [.062, .05], k: .1})), {c: [0, .095 - ment, .222], e: [.066 * MA, .046, .052], k: .07}, {c: [0, .2, .14], e: [.16 * MA, .12, .14], k: .08},
+    ...[1, -1].map(q => ({c: [q * ex, ey + .005, .375], e: [.088, .078, .07], moins: 1, k: .07})), ...[1, -1].map(q => ({c: [q * .3 * X, .32, -.03], e: [.04, .082, .058], t: [0, q * .45, -q * .15], k: .02})), ...[1, -1].map(q => ({c: [q * .345 * X, .325, .012], e: [.02, .045, .03], moins: 1, k: .02})),
+    {a: [0, .345, .28], b: [0, .268, .322], r: [.014 * nez, .03 * nez], k: .035}, ...[1, -1].map(q => ({c: [q * .022 * nez, .258, .305], e: [.018 * nez, .015, .02], k: .015}))], peau, {k: 'n', os: 'head', pas: .015});
+  const F = front(R, 'head'), noir = '#160b1a';
+  for (const q of [1, -1]) { const cx = q * ex, pente = t => q * t * eh * dur * .55, haut = t => ey + eh * pow(max(0, 1 - pow(abs(t), 2.6)), .5) * .86 + pente(t), bas = t => ey - eh * pow(max(0, 1 - t * t), .5), coupe = t => min(haut(t), ey + eh * .56 + pente(t) * 1.3);
+    patch(R, 'head', F, cx, ew, t => max(coupe(t), bas(t)), bas, .004, '#ffffff', 'd', .012, 26, 10);
+    patch(R, 'head', F, cx, ew * .97, t => max(coupe(t), bas(t)), t => max(bas(t), coupe(t) - eh * .3), .0145, '#c3bfe6', 'd', .006, 22, 4);
+    { const px = cx - q * ew * .2, pw = ew * .52, py = ey - eh * .08, ph = eh * .66, E = t => (px + t * pw - cx) / ew; patch(R, 'head', F, px, pw, t => max(min(py + ph * Math.sqrt(max(0, 1 - t * t)), coupe(E(t))), bas(E(t))), t => max(py - ph * Math.sqrt(max(0, 1 - t * t)), bas(E(t))), .018, noir, 'd', .008, 20, 8); patch(R, 'head', F, px + pw * .34, pw * .27, ...oval(py + ph * .38, pw * .3), .034, '#ffffff', 'g', 0, 10, 4); }
+    // paupière : un seul trait épais, qui file vers l'extérieur
+    patch(R, 'head', F, cx + q * ew * .08, ew * 1.14, t => { const e = max(-.8, min(.8, t * 1.14 + q * .08)); return coupe(e) + eh * (.1 + .16 * cl01(.5 + q * t / 2)); }, t => { const e = max(-.8, min(.8, t * 1.14 + q * .08)); return coupe(e) - eh * .03; }, .022, noir, 'd', .007, 22, 4);
+    if (cils) for (const [a, l] of [[.0, 1], [.34, .62]]) { const x0 = cx + q * ew * 1.0, y0 = coupe(q * .8) + eh * (.12 - a), z0 = F(x0, y0) + .016; R.a('head', Tb([[x0 - q * ew * .12, y0, z0], [x0 + q * ew * .3 * l, y0 + eh * .1 * l, z0 - .004], [x0 + q * ew * .52 * l, y0 + eh * .36 * l, z0 - .02]], .011, .002, 1, 6), noir, undefined, undefined, 1, 'd'); }
+    // sourcil en relief : épais vers le nez, effilé dehors
+    { const y0 = ey + eh * 1.08, P = [[ex - ew * .98, y0 - eh * dur * .62, .021 * ep], [ex - ew * .3, y0 + eh * .0, .028 * ep], [ex + ew * .55, y0 + eh * dur * .75, .023 * ep], [ex + ew * 1.3, y0 + eh * dur * .45, .007]].map(([x, y, r]) => [q * x, y, F(q * x, y) + .006, r]); mouler(R, lisse(P, .01), sourcil, {os: 'head', pas: .01}); }
+    patch(R, 'head', F, q * .18 * X, .036, ...oval(.226, .019), .003, mixc(sk, '#f2506a', .28), 'd', 0, 14, 5); }
+  if (bouche === 'coin') { const y = .163 - ment * .4, m = t => y + .006 * t + .03 * pow(cl01((t + .1) / 1.1), 2); patch(R, 'head', F, .012, .066, t => m(t) + .0065 * (1 - .75 * abs(t)), t => m(t) - .0065 * (1 - .75 * abs(t)), .005, levre, 'd', .003, 22, 3); patch(R, 'head', F, .006, .026, t => y - .028 + .003 * (1 - t * t), t => y - .032 - .003 * (1 - t * t), .003, mixc(sk, '#8a3020', .28), 'd', 0, 10, 2); }
+  else grin(R, .165 - ment * .4, .32, .085, {h: .5, rz: .12}); }
 // ---------- anatomie commune ----------
 function hand(R, n, c, s = 1, k) { const x = n === 'hL' ? 1 : -1; R.a(n, S(.095 * s, .09 * s, .1 * s, .75, .75), c, [0, -.04 * s, 0], [0, 0, 0], 1, k); for (let i = 0; i < 3; i++) R.a(n, S(.04 * s, .036 * s, .052 * s), c, [-x * .02 * s, (-.09 + i * .005) * s, (.06 - i * .058) * s], [0, 0, 0], 1, k); R.a(n, S(.036 * s, .055 * s, .036 * s), c, [-x * .085 * s, -.035 * s, .06 * s], [.5, 0, x * .5], 1, k); }
 function arms(R, sleeve, skin, o = {}) { const w = o.w || .09; R.both(n => { R.a('s' + n, cap(w * 1.15, w, R.o.up), sleeve); R.a('e' + n, cap(w * .92, w * .82, R.o.fo), o.fore || skin); if (o.cuff) R.a('e' + n, T(w * 1.02, .03), o.cuff, [0, -R.o.fo + .04, 0], [PI / 2, 0, 0]); hand(R, 'h' + n, o.glove || skin, o.hand || 1); }); }
@@ -272,13 +317,33 @@ D.ricoche = () => { const R = rig({hip: .36, sx: .34, sy: .38, neck: .48, th: .1
   R.a('head', S(.13, .05, .1), o, [0, .55, -.1]); R.a('head', Tb([[-.42, .42, -.06], [-.2, .53, -.02], [0, .54, .0], [.2, .53, -.02], [.42, .42, -.06]], .035), o);
   R.a('aR', Tb([[0, .05, 0], [0, -.16, 0], [0, -.26, .0]], .04), ['#c4743a', '#7e411c']); for (const s of [-1, 1]) R.a('aR', Tb([[0, -.24, 0], [0, -.33, s * .11], [0, -.48, s * .15]], .042, .035), ['#c4743a', '#7e411c']); R.a('aR', Tb([[0, -.46, .15], [.04, -.26, 0], [0, -.46, -.15]], .015), '#ffeb99'); R.a('aR', S(.075, .075, .075), ['#ff7ab0', '#e02a70'], [.05, -.26, 0], undefined, 1, 's'); return R.done(); };
 
-D.aiguille = () => { const R = rig({hip: .62, th: .28, sx: .27, up: .26, fo: .25, lx: .1, neck: .54}), sk = '#ffd3ae', h = ['#e8344f', '#8f1636'], n1 = ['#34509e', '#1c2c60'], y = '#ffcf4a';
-  legs(R, '#f3f0ff', '#8f1636', {w: .075, lace: '#ffcf4a'}); arms(R, n1, sk, {fore: '#ffffff', cuff: y, w: .08}); R.a('chest', S(.21, .27, .16, .7, .85, .1), n1, [0, .25, 0]); R.a('chest', L([[.17, .1], [.24, 0], [.36, -.14], [.34, -.17], [0, -.12]]), n1); R.a('chest', T(.345, .022), y, [0, -.145, 0], [PI / 2, 0, 0]); for (let i = 0; i < 10; i++) R.a('chest', S(.012, .06, .02), '#5d7bd1', [cos(i * T2 / 10) * .3, -.07, sin(i * T2 / 10) * .3]); R.a('chest', S(.14, .09, .06, .8, .8), '#ffffff', [0, .43, .12]); R.a('chest', Tb([[-.17, .47, .06], [-.09, .3, .18], [-.1, .12, .19]], .022), '#ffeb8a'); R.a('chest', Tb([[.17, .47, .06], [.09, .3, .18], [.11, .08, .19]], .022), '#ffeb8a'); for (let i = 0; i < 5; i++) R.a('chest', S(.02, .006, .008), '#333', [(i % 2 ? .1 : -.095), .13 + i * .05, .205]); belt(R, '#8f1636', y, .19, .08, .8);
-  skull(R, sk, {x: .35, y: .345, z: .34, mach: .56}); eyes(R, .375, .315, .135, .1, {iris: '#17a08c', lash: 1, ang: .26, brow: '#8f1636', ba: .5, by: 1.3, bh: .85}); smirk(R, .175, .345, .06, .05, '#7a1830'); for (const s of [-1, 1]) for (const x of [0, .035, .017]) patch(R, 'head', front(R, 'head'), s * (.2 + x), .008, ...oval(x === .017 ? .238 : .26, .008), .003, '#d98a60', 'd', .001, 8, 3);
-  R.a('head', S(.385, .3, .345, .9, .9), h, [0, .5, -.075]); R.a('head', S(.34, .27, .17, .85, .8), h, [0, .3, -.24]); cheveux(R, h, [[.15, [.2, .72, .12], [.04, .7, .33], [-.17, .6, .385], [-.36, .42, .27]], [.12, [.06, .76, .1], [-.18, .72, .28], [-.35, .56, .24], [-.44, .3, .1]], [.12, [.14, .74, .14], [.27, .66, .3], [.375, .5, .24], [.42, .3, .12]], [.1, [-.35, .5, .05], [-.42, .3, .06], [-.4, .12, .1], [-.3, -.02, .16]], [.1, [.35, .5, .05], [.42, .3, .06], [.4, .12, .1], [.3, -.02, .16]], [.13, [-.2, .4, -.33], [-.3, .16, -.3], [-.4, -.02, -.2]], [.13, [.2, .4, -.33], [.3, .16, -.3], [.4, -.02, -.2]]]); R.a('head', S(.17, .15, .16), h, [0, .87, -.08]);
-  for (const [x, z, c, k] of [[-.14, 0, '#2fe0c8', .4], [0, -.06, '#ffd23f', .1], [.13, -.02, '#ffffff', -.35], [.05, .08, '#ff8ab8', -.1]]) { R.a('head', Tb([[x * .6, .92, z], [x * 1.5, 1.14, z]], .01), '#dfe6f5', undefined, undefined, 1, 'k'); R.a('head', S(.042, .042, .042), c, [x * 1.55, 1.15, z], undefined, 1, 's'); }
-  R.a('aR', Tb([[0, .18, 0], [0, -.4, 0], [0, -.95, 0]], .035, .004), ['#ffffff', '#a9b6d0'], undefined, undefined, 1, 'k'); R.a('aR', T(.05, .017), '#e8eefc', [0, .22, 0], undefined, [.8, 1.5, 1], 'k'); R.a('aR', C(.06, .06, .04, .01), y, [0, -.13, 0], undefined, 1, 'k'); R.a('aR', Tb([[0, .22, 0], [.1, .3, -.1], [.05, .1, -.25], [.12, -.1, -.2]], .012), '#2fe0c8');
-  R.a('aL', C(.11, .11, .05, .015), '#d99a4e', [0, -.02, .1], [PI / 2, 0, 0]); R.a('aL', C(.11, .11, .05, .015), '#d99a4e', [0, -.02, -.12], [PI / 2, 0, 0]); R.a('aL', C(.09, .09, .18, .02), ['#4af0d8', '#17a896'], [0, -.02, -.01], [PI / 2, 0, 0]); return R.done(); };
+D.aiguille = () => { const R = rig({hip: .8, th: .36, sx: .205, sy: .39, up: .25, fo: .25, lx: .085, neck: .47}), sk = '#ffd3ae', h = ['#e8344f', '#8f1636'], n1 = ['#34509e', '#1c2c60'], y = '#ffcf4a', bl = ['#ffffff', '#d9d4ec'], pa = ['#8f1636', '#6a0f28'];
+  // peau : cou, bras nus galbés, poings
+  mouler(R, [{o: 'chest', a: [0, .36, -.01], b: [0, .56, .01], r: [.075, .07]}], sk, {k: 'n'});
+  R.both((n, s) => mouler(R, [{o: 's' + n, a: [0, -.1, 0], b: [0, -.25, 0], r: [.056, .05]}, {o: 'e' + n, a: [0, 0, 0], b: [0, -.12, 0], r: [.052, .064], k: .04}, {o: 'e' + n, a: [0, -.12, 0], b: [0, -.25, 0], r: [.064, .046], k: .04}, ...poing('h' + n, s, 1.12)], sk, {k: 'n', pas: .013}));
+  // chemise : cage thoracique large, taille fine, épaules rondes, manches qui s'évasent
+  mouler(R, [{o: 'chest', c: [0, .3, 0], e: [.19, .17, .135]}, {o: 'chest', a: [0, .2, 0], b: [0, .02, 0], r: [.118, .108], k: .12, p: .82}, ...[1, -1].flatMap(s => { const n = s > 0 ? 'L' : 'R'; return [{o: 'chest', a: [s * .04, .42, -.01], b: [s * .18, .4, -.01], r: [.055, .066], k: .07}, {o: 's' + n, c: [0, 0, 0], e: [.096, .096, .092], k: .07}, {o: 's' + n, a: [0, -.03, 0], b: [0, -.16, 0], r: [.082, .078], k: .04}]; })], bl, {pas: .016});
+  R.both(n => { R.a('s' + n, L([[.03, .012], [.084, .024], [.098, .0], [.112, -.06], [.1, -.072], [.03, -.05]], 0, 20), bl, [0, -.145, 0]); });
+  // gilet ajusté
+  mouler(R, [{o: 'chest', c: [0, .27, 0], e: [.186, .19, .15]}, {o: 'chest', a: [0, .2, 0], b: [0, .0, 0], r: [.128, .118], k: .12, p: .86}, {o: 'chest', c: [0, .47, .17], e: [.085, .25, .12], t: [.25, 0, 0], moins: 1, k: .015}, {o: 'chest', c: [0, .4, 0], coupe: 1}, ...[1, -1].map(s => ({o: 'chest', c: [s * .215, .36, 0], e: [.075, .15, .16], moins: 1, k: .02}))], n1, {pas: .015});
+  for (const q of [.06, .14]) R.a('chest', S(.018, .018, .012), y, [0, q, .118 + q * .14], undefined, 1, 'k');
+  // pantalon taille haute, cuisses pleines, jambe évasée sur la botte
+  mouler(R, [{o: 'hips', c: [0, .0, 0], e: [.165, .115, .135]}, {o: 'hips', a: [0, .04, 0], b: [0, .08, 0], r: [.128, .122], p: .9, k: .06}, ...['L', 'R'].flatMap(n => [{o: 'l' + n, a: [0, -.02, 0], b: [0, -.36, 0], r: [.108, .066], k: .05}, {o: 'k' + n, a: [0, 0, .005], b: [0, -.12, -.008], r: [.07, .074], k: .04}, {o: 'k' + n, a: [0, -.12, -.008], b: [0, -.24, 0], r: [.074, .096], k: .03}])], pa, {pas: .017});
+  R.a('chest', T(.114, .026), ['#5a3a2a', '#3a2218'], [0, .045, 0], [PI / 2, 0, 0], [1.05, .95, 1.3]); R.a('chest', S(.042, .036, .016, .4, .4), y, [0, .045, .138], undefined, 1, 'k');
+  // bottes
+  R.both((n, s) => { mouler(R, [{o: 'k' + n, a: [0, -.22, 0], b: [0, -.36, -.005], r: [.104, .08]}, {o: 'k' + n, a: [0, -.37, -.015], b: [s * .012, -.385, .11], r: [.066, .06], k: .05}, {o: 'k' + n, c: [0, -.425, 0], coupe: -1}, {o: 'k' + n, c: [0, -.2, 0], coupe: 1}], n1, {pas: .015}); R.a('k' + n, S(.084, .02, .142, .4, .8), '#2a2038', [s * .006, -.42, .045]); R.a('k' + n, L([[.03, .02], [.105, .025], [.118, .005], [.112, -.05], [.03, -.045]], 0, 20), n1, [0, -.215, 0]); });
+  visage(R, [sk, '#ffb890'], {sourcil: h, levre: '#a3213c', mach: .74, ment: .012, ep: .72, nez: .82, oeil: [.12, .345, .076, .098], dur: .34});
+  // cheveux : quelques grosses masses nettes
+  const m = (...p) => lisse(p, .018), H = l => mouler(R, l, h, {os: 'head', pas: .02});
+  H([{c: [0, .53, -.09], e: [.35, .3, .3]}, {c: [0, .3, -.2], e: [.3, .28, .17], k: .08}, {c: [0, .28, .36], e: [.262, .24, .28], moins: 1, k: .03}]);
+  H(m([.17, .74, .06, .07], [-.02, .76, .2, .125], [-.24, .63, .25, .115], [-.38, .42, .17, .075], [-.43, .24, .13, .008]));
+  H(m([.14, .74, .06, .06], [.25, .66, .2, .1], [.36, .48, .17, .08], [.42, .3, .13, .008]));
+  H([...m([-.27, .42, -.1, .1], [-.36, .2, -.09, .1], [-.36, .0, -.05, .07], [-.27, -.13, .03, .008]), ...m([.27, .42, -.1, .1], [.36, .2, -.09, .1], [.36, .0, -.05, .07], [.27, -.13, .03, .008])]);
+  H([...m([0, .35, -.26, .17], [0, .1, -.32, .16], [.03, -.1, -.26, .012])]);
+  H([{c: [.02, .9, -.14], e: [.17, .155, .165]}, {a: [-.12, .93, -.06], b: [.14, .98, -.08], r: [.05, .03], k: .06}]); R.a('head', T(.105, .03), y, [.015, .79, -.12], [PI / 2 - .12, 0, 0]);
+  R.a('head', Tb([[-.24, .82, .02], [.02, .9, -.1], [.3, 1.02, -.2]], .013, .013), ['#ffffff', '#a9b6d0'], undefined, undefined, 1, 'k'); R.a('head', S(.045, .045, .045), '#2fe0c8', [.31, 1.025, -.205], undefined, 1, 's');
+  R.a('aR', Tb([[0, .18, 0], [0, -.4, 0], [0, -.95, 0]], .035, .004), ['#ffffff', '#a9b6d0'], undefined, undefined, 1, 'k'); R.a('aR', T(.05, .017), '#e8eefc', [0, .22, 0], undefined, [.8, 1.5, 1], 'k'); R.a('aR', C(.06, .06, .04, .01), y, [0, -.13, 0], undefined, 1, 'k');
+  for (const q of [-.075, .075]) R.a('hips', C(.07, .07, .03, .01), '#d99a4e', [.19, -.03 + q, .05], [0, 0, .12]); R.a('hips', C(.054, .054, .13, .01), ['#4af0d8', '#17a896'], [.19, -.03, .05], [0, 0, .12]); return R.done(); };
 
 // ================================ ASSASSINS ================================
 D.ombrine = () => { const R = rig({sx: .26, hip: .56, th: .24, lx: .1}), sk = ['#fbeeff', '#e3cdf5'], k = ['#5b4a9c', '#2c2158'], h = ['#43357e', '#1b1338'], r = ['#ff4a7d', '#b81548'];
