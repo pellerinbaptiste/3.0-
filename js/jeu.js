@@ -67,7 +67,7 @@ const ECR = {
   combat: () => '',
 };
 const APRES = {
-  titre() { VITRINE.choisir(E.choix, skin(E.choix)); }, accueil() { VITRINE.choisir(E.choix, skin(E.choix)); }, fiche() { apercu = null; VITRINE.choisir(fiche.id, skin(fiche.id)); }, fin() { VITRINE.choisir(E.choix, skin(E.choix)); }, skins() { VITRINE.mode('fiche'); VITRINE.choisir(fiche.id, apercu ?? skin(fiche.id)); },
+  titre() { VITRINE.choisir(E.choix, skin(E.choix)); }, accueil() { VITRINE.choisir(E.choix, skin(E.choix)); }, fiche() { VITRINE.gauche = 0; apercu = null; VITRINE.choisir(fiche.id, skin(fiche.id)); }, fin() { VITRINE.choisir(E.choix, skin(E.choix)); }, skins() { VITRINE.mode('fiche'); VITRINE.gauche = 1; VITRINE.choisir(fiche.id, apercu ?? skin(fiche.id)); },
   route() { const e = document.querySelector('.et:not(.pris)'), d = document.querySelector('.defil'); if (e) d.scrollLeft = e.offsetLeft - 60; },
   reglages() { $('#nom').oninput = e => { E.nom = e.target.value.trim().slice(0, 14) || 'Forain'; sauver(); }; },
 };
@@ -136,5 +136,5 @@ let avant = 0, moy = 16, recul = 0; const arc = ss.querySelector('circle'), L0 =
 function boucle(n) { requestAnimationFrame(boucle); const dt = min(.1, (n - avant) / 1000 || 0); avant = n; moy += (dt * 1000 - moy) * .04; recul += dt; if (jeu && recul > 3) { recul = 0; if (moy > 26 && VITRINE.pr > .55) VITRINE.pr *= .84; } passe(dt); }
 function passe(dt) { if (gen) preparer(dt); if (jeu || ou === 'versus') { if (ou === 'versus') { const p = ARENE.pal.pause; ARENE.pal.pause = 2; ARENE.pas(dt); ARENE.pal.pause = p; } else ARENE.pas(dt); if (jeu) { const s = ARENE.etat().J.sup; arc.style.strokeDashoffset = L0 * (1 - s); ss.classList.toggle('pret', s >= 1); const J = ARENE.etat().J; if (zone) { const d = fmt(Math.round(ARENE.dps())); if (d !== zone.d) $('#restants').innerHTML = 'Dégâts par seconde : <b>' + (zone.d = d) + '</b>'; } hud.classList.toggle('mal', !J.mort && J.hp / J.max < .3); } } else VITRINE.pas(['zone', 'persos', 'quetes', 'regles', 'reglages', 'cartes', 'boites', 'boutique', 'route'].includes(ou) ? 0 : dt); }
 // les formes du perso choisi d'abord, puis celles du combat, puis les autres persos
-let lance = 0; const demarrer = () => { if (lance++) return; va('titre'); requestAnimationFrame(boucle); }; placer(); ATELIER.charger(E.choix).then(async () => { demarrer(); for (const c of [E.choix, ...PERSOS.map(c => c.id)]) await ATELIER.charger(c + '-c'); for (const c of PERSOS) await ATELIER.charger(c.id); }); setTimeout(demarrer, 6000); window.MF = {passe, va, E, actions, get jeu() { return jeu; }, get ou() { return ou; }};
+let lance = 0; const demarrer = () => { if (lance++) return; va('titre'); requestAnimationFrame(boucle); }; placer(); ATELIER.charger(E.choix).then(async () => { demarrer(); if (document.readyState !== 'complete') await new Promise(f => { addEventListener('load', f, {once: true}); setTimeout(f, 4000); }); for (const c of [E.choix, ...PERSOS.map(c => c.id)]) await ATELIER.charger(c + '-c'); for (const c of PERSOS) await ATELIER.charger(c.id); }); setTimeout(demarrer, 6000); window.MF = {passe, va, E, actions, get jeu() { return jeu; }, get ou() { return ou; }};
 }
